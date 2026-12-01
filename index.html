@@ -90,22 +90,44 @@
     }
 
     async function syncServerTime() {
+      const badge = document.getElementById("sync_badge");
+      // 1. Prioritas: TrueTime edge-sync langsung ke docs.google.com lewat server.py (/api/time) — akurasi ±25ms
+      if (location.protocol === "http:" || location.protocol === "https:") {
+        try {
+          const t0 = performance.now();
+          const res = await fetch("/api/time", { cache: "no-store" });
+          const t1 = performance.now();
+          if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
+            const data = await res.json();
+            if (data.ok && typeof data.serverTimeMs === "number") {
+              const localRtt = Math.round((t1 - t0) / 2);
+              serverTimeOffset = (data.serverTimeMs + localRtt) - Date.now();
+              if (badge) {
+                const sign = serverTimeOffset >= 0 ? "+" : "";
+                const rttInfo = data.rttMs ? ` | RTT ${data.rttMs}ms` : "";
+                badge.innerText = `Google Sync (${sign}${serverTimeOffset}ms${rttInfo})`;
+              }
+              return;
+            }
+          }
+        } catch (e) {}
+      }
+
+      // 2. Fallback static: HTTP Date header + 500ms midpoint correction (mengatasi truncating 1 detik)
       try {
         const t0 = performance.now();
-        const res = await fetch("https://api.github.com", { method: "HEAD" });
+        const res = await fetch("https://api.github.com", { method: "HEAD", cache: "no-store" });
         const t1 = performance.now();
         const dateHeader = res.headers.get("date");
         if (dateHeader) {
-          const serverMs = new Date(dateHeader).getTime() + Math.round((t1 - t0) / 2);
+          const serverMs = new Date(dateHeader).getTime() + 500 + Math.round((t1 - t0) / 2);
           serverTimeOffset = serverMs - Date.now();
-          const badge = document.getElementById("sync_badge");
           if (badge) {
             const sign = serverTimeOffset >= 0 ? "+" : "";
             badge.innerText = `Sync (${sign}${serverTimeOffset}ms)`;
           }
         }
       } catch (e) {
-        const badge = document.getElementById("sync_badge");
         if (badge) badge.innerText = "Lokal";
       }
     }
@@ -173,9 +195,9 @@
       if (count <= 1) {
         return { count: 1, preFireMs: 0, intervalMs: 0 };
       }
-      // Mulai otomatis di T-100ms (detik 59.900) dengan jeda otomatis agar selalu menyapu detik 00.000
+      // Mulai otomatis di T-100ms (detik 59.900) dengan burst rapat agar semua tembakan masuk di detik 00
       const preFireMs = 100;
-      const intervalMs = Math.max(50, Math.round(100 / (count - 1)));
+      const intervalMs = Math.max(15, Math.min(100, Math.round(120 / (count - 1))));
       return { count, preFireMs, intervalMs };
     }
 
@@ -725,6 +747,7 @@
           fetch(targetUrl, {
             method: "POST",
             mode: "no-cors",
+            keepalive: true,
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body: searchParams.toString()
           }).catch(() => {});

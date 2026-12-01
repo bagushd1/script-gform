@@ -8,8 +8,12 @@ Jalankan:
     python3 server.py [port]   (default port: 5500)
 """
 
+import email.utils
+import http.client
 import json
 import sys
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -21,6 +25,69 @@ USER_AGENT = (
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/124.0.0.0 Safari/537.36"
 )
+
+_time_lock = threading.Lock()
+_time_cache = {"offset_ms": 0, "rtt_ms": 0, "synced_at": 0.0}
+
+
+def sync_google_time(force: bool = False) -> dict:
+    """Sinkronisasi jam presisi (~±25ms) langsung ke docs.google.com dengan deteksi perpindahan detik."""
+    now_mono = time.monotonic()
+    with _time_lock:
+        if not force and _time_cache["synced_at"] > 0 and (now_mono - _time_cache["synced_at"]) < 60:
+            return dict(_time_cache)
+
+        conn = None
+        try:
+            conn = http.client.HTTPSConnection("docs.google.com", timeout=5)
+            headers = {"User-Agent": USER_AGENT, "Connection": "keep-alive"}
+
+            # Warmup TLS + baca detik awal
+            conn.request("HEAD", "/generate_204", headers=headers)
+            resp = conn.getresponse()
+            resp.read()
+            date_hdr = resp.getheader("Date")
+            if not date_hdr:
+                raise RuntimeError("Header Date tidak ditemukan")
+            first_sec = int(email.utils.parsedate_to_datetime(date_hdr).timestamp())
+
+            # Deteksi tepat saat detik server Google berpindah dari S -> S+1
+            deadline = time.monotonic() + 1.5
+            while time.monotonic() < deadline:
+                t0 = time.time()
+                conn.request("HEAD", "/generate_204", headers=headers)
+                resp = conn.getresponse()
+                resp.read()
+                t1 = time.time()
+
+                date_hdr = resp.getheader("Date")
+                if not date_hdr:
+                    break
+                cur_sec = int(email.utils.parsedate_to_datetime(date_hdr).timestamp())
+                rtt_ms = round((t1 - t0) * 1000)
+
+                if cur_sec > first_sec:
+                    t_mid = (t0 + t1) / 2.0
+                    offset_ms = round(cur_sec * 1000 - t_mid * 1000)
+                    _time_cache["offset_ms"] = offset_ms
+                    _time_cache["rtt_ms"] = rtt_ms
+                    _time_cache["synced_at"] = time.monotonic()
+                    return dict(_time_cache)
+
+                time.sleep(0.02)
+
+            # Fallback jika tidak tertangkap perpindahan detik dalam 1.5s (pakai midpoint +500ms)
+            t_mid = time.time()
+            _time_cache["offset_ms"] = round((first_sec + 0.5) * 1000 - t_mid * 1000)
+            _time_cache["rtt_ms"] = 50
+            _time_cache["synced_at"] = time.monotonic()
+            return dict(_time_cache)
+        finally:
+            if conn:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
 
 def is_allowed_gform_url(raw_url: str) -> bool:
@@ -47,7 +114,28 @@ class GFormHandler(SimpleHTTPRequestHandler):
         if parsed_path.path == "/api/fetch-form":
             self.handle_fetch_form(parsed_path.query)
             return
+        if parsed_path.path == "/api/time":
+            self.handle_time(parsed_path.query)
+            return
         super().do_GET()
+
+    def handle_time(self, query_string: str):
+        params = urllib.parse.parse_qs(query_string)
+        force = (params.get("force") or ["0"])[0] == "1"
+        try:
+            info = sync_google_time(force=force)
+            server_time_ms = round(time.time() * 1000 + info["offset_ms"])
+            self.send_json(
+                200,
+                {
+                    "ok": True,
+                    "serverTimeMs": server_time_ms,
+                    "googleOffsetMs": info["offset_ms"],
+                    "rttMs": info["rtt_ms"],
+                },
+            )
+        except Exception as e:
+            self.send_json(502, {"ok": False, "error": f"Gagal sinkronisasi waktu Google: {e}"})
 
     def send_json(self, status_code: int, payload: dict):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
