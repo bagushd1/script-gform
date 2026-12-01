@@ -47,7 +47,8 @@
   <input id="url" placeholder="Otomatis terisi setelah ekstrak link">
 
   <div id="fields-container" style="display:none;">
-    <div style="font-weight: 600; font-size: 14px; margin-bottom: 8px; color: #0b57d0;">2. Isi Jawaban Form:</div>
+    <div style="font-weight: 600; font-size: 14px; margin-bottom: 4px; color: #0b57d0;">2. Isi Jawaban Form:</div>
+    <div class="hint" style="margin-bottom: 10px;">Tip: Untuk beda nama/email saat Burst, pisahkan pakai <code>|</code> (contoh: <code>Budi | Andi</code> &rarr; 5x Budi &amp; 5x Andi bergantian).</div>
     <div id="dynamic-fields"></div>
   </div>
 
@@ -640,7 +641,14 @@
       container.style.display = "block";
     }
 
-    function getEntriesToSubmit() {
+    function resolveVariant(rawVal, shotIndex) {
+      if (!rawVal.includes("|")) return rawVal;
+      const parts = rawVal.split("|").map(s => s.trim()).filter(Boolean);
+      if (parts.length === 0) return rawVal;
+      return parts[shotIndex % parts.length];
+    }
+
+    function getEntriesToSubmit(shotIndex = 0) {
       const entries = [];
       for (const f of loadedFields) {
         if (f.type === "checkbox") {
@@ -649,7 +657,7 @@
           const otherCb = document.getElementById(`chk_other_toggle_${f.id}`);
           if (otherCb && otherCb.checked) {
             const otherEl = document.getElementById(`other_${f.id}`);
-            const otherVal = otherEl ? otherEl.value.trim() : "";
+            const otherVal = otherEl ? resolveVariant(otherEl.value.trim(), shotIndex) : "";
             if (otherVal !== "") {
               entries.push([f.id, "__other_option__"]);
               entries.push([`${f.id}.other_option_response`, otherVal]);
@@ -682,7 +690,7 @@
             const isOther = el.value === "__other__" || /^(?:lainnya|other|yang\s*lain)/i.test(el.value.trim());
             if (isOther) {
               const otherEl = document.getElementById(`other_${f.id}`);
-              const otherVal = otherEl ? otherEl.value.trim() : "";
+              const otherVal = otherEl ? resolveVariant(otherEl.value.trim(), shotIndex) : "";
               if (otherVal !== "") {
                 entries.push([f.id, "__other_option__"]);
                 entries.push([`${f.id}.other_option_response`, otherVal]);
@@ -691,7 +699,7 @@
               entries.push([f.id, el.value.trim()]);
             }
           } else if (el.value.trim() !== "") {
-            entries.push([f.id, el.value.trim()]);
+            entries.push([f.id, resolveVariant(el.value.trim(), shotIndex)]);
           }
         }
       }
@@ -864,8 +872,18 @@
         fetch(targetUrl, { method: "HEAD", mode: "no-cors" }).catch(() => {});
       } catch (e) {}
 
-      // Pre-serialize payload agar saat tembak latency CPU 0ms
-      const { form, searchParams } = preparePayload(targetUrl, entries);
+      // Pre-serialize payload untuk setiap tembakan (mendukung multi-nama via "|") agar saat tembak latency CPU 0ms
+      const { count: shotCount, preFireMs, offsets: shotOffsets } = getShotConfig();
+      const { form } = preparePayload(targetUrl, entries);
+      const shotPayloads = [];
+      for (let i = 0; i < shotCount; i++) {
+        const sp = new URLSearchParams();
+        if (currentFormMeta.pageHistory) sp.append("pageHistory", currentFormMeta.pageHistory);
+        if (currentFormMeta.fbzx) sp.append("fbzx", currentFormMeta.fbzx);
+        if (currentFormMeta.fvv) sp.append("fvv", currentFormMeta.fvv);
+        getEntriesToSubmit(i).forEach(([k, v]) => sp.append(k, v));
+        shotPayloads.push(sp);
+      }
 
       const h = parseInt(document.getElementById("h").value, 10);
       const m = parseInt(document.getElementById("m").value, 10);
@@ -880,7 +898,6 @@
       }
       const targetMs = targetDate.getTime();
       const targetTimeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-      const { count: shotCount, preFireMs, offsets: shotOffsets } = getShotConfig();
       const fireStartMs = targetMs - preFireMs;
 
       const btn = document.getElementById("btn");
@@ -922,15 +939,15 @@
         };
 
         // Tembakan #1 segera dilepas
-        dispatchPayload(targetUrl, form, searchParams);
+        dispatchPayload(targetUrl, form, shotPayloads[0]);
         shotTimes.push(formatTimeMs(currentNow));
         renderSentStatus();
 
-        // Tembakan #2..N untuk Burst Mode (semua selesai di <= T-25ms)
+        // Tembakan #2..N untuk Burst Mode (semua selesai di <= T-100ms)
         for (let i = 1; i < shotCount; i++) {
           const delayMs = Math.max(0, shotOffsets[i] - shotOffsets[0]);
           const tid = setTimeout(() => {
-            dispatchPayload(targetUrl, form, searchParams);
+            dispatchPayload(targetUrl, form, shotPayloads[i]);
             shotTimes.push(formatTimeMs(getNow()));
             renderSentStatus();
           }, delayMs);
