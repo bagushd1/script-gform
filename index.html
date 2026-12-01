@@ -151,9 +151,16 @@
         }
       });
 
-      // Restore saved HTML and answers on load
+      // Mulai dengan kondisi bersih saat halaman di-refresh
       window.addEventListener("DOMContentLoaded", () => {
-        restoreSavedState();
+        try {
+          if (typeof localStorage !== "undefined") {
+            localStorage.removeItem("war_gform_link");
+            localStorage.removeItem("war_gform_html");
+            localStorage.removeItem("war_gform_answers");
+            localStorage.removeItem("war_gform_shot_cfg");
+          }
+        } catch (e) {}
         updateShotPreview();
       });
     }
