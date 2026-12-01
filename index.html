@@ -13,8 +13,9 @@
     .btn-main:disabled { background: #888; cursor: not-allowed; opacity: 0.7; }
     .btn-action { background: #1a73e8; color: #fff; border: none; cursor: pointer; font-weight: 600; padding: 10px; margin-top: 6px; }
     .btn-action:disabled { background: #888; cursor: not-allowed; opacity: 0.7; }
-    details.manual-box { margin-top: 10px; padding: 8px 10px; background: #f8f9fa; border: 1px dashed #ccc; border-radius: 6px; }
-    details.manual-box summary { cursor: pointer; font-size: 12px; font-weight: 600; color: #555; user-select: none; }
+    .clock-box { text-align: center; background: #e8f0fe; border: 1px solid #c2e7ff; border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; }
+    .clock-time { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 42px; font-weight: 700; color: #0b57d0; letter-spacing: 2px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .clock-meta { margin-top: 6px; display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 12px; color: #444; }
     #status { margin-top: 15px; font-size: 14px; padding: 12px; background: #f0f4f9; border: 1px solid #d0d7de; border-radius: 6px; font-weight: 500; transition: all 0.2s ease; }
     #status.waiting { background: #fff8e1; border-color: #ffe082; color: #b78103; }
     #status.sent { background: #e8f5e9; border-color: #a5d6a7; color: #1b5e20; }
@@ -28,11 +29,12 @@
   </style>
 </head>
 <body>
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-    <h2 style="margin: 0;">War GForm Timer</h2>
-    <div style="font-size: 13px; font-weight: 600; color: #333; background: #e8f0fe; padding: 4px 10px; border-radius: 4px; border: 1px solid #c2e7ff; display: flex; align-items: center; gap: 4px;">
-      Jam: <span id="clock" style="font-family: monospace; color: #0b57d0; font-size: 14px;">--:--:--</span>
-      <span id="sync_badge" style="font-size: 10px; color: #137333; background: #e6f4ea; padding: 1px 4px; border-radius: 3px;">Sync...</span>
+  <h2 style="margin: 0 0 12px 0; text-align: center;">War GForm Timer</h2>
+  <div class="clock-box">
+    <div id="clock" class="clock-time">--:--:--</div>
+    <div class="clock-meta">
+      <span>Waktu Server</span>
+      <span id="sync_badge" style="font-size: 11px; color: #137333; background: #e6f4ea; padding: 2px 6px; border-radius: 4px; font-weight: 600;">Sync...</span>
     </div>
   </div>
 
@@ -40,13 +42,6 @@
   <div class="hint">Mendukung link <code>docs.google.com/forms/...</code> maupun shortlink <code>forms.gle/...</code></div>
   <input id="form_link" type="url" placeholder="https://docs.google.com/forms/d/e/.../viewform atau https://forms.gle/..." onkeydown="if(event.key==='Enter'){event.preventDefault();extractFromLink();}">
   <button type="button" id="btn_extract_link" class="btn-action" onclick="extractFromLink()">Ekstrak dari Link</button>
-
-  <details id="manual_details" class="manual-box">
-    <summary>Mode Manual: Paste Source HTML (jika form butuh login / gagal ambil otomatis)</summary>
-    <div class="hint" style="margin-top: 6px;">Buka form &gt; tekan Ctrl+U (atau ketik <code>view-source:</code> di HP) &gt; salin semua &gt; paste di bawah:</div>
-    <textarea id="source_input" rows="4" placeholder="Paste kode HTML source Google Form di sini..." onpaste="setTimeout(extractFromSource, 100)"></textarea>
-    <button type="button" class="btn-action" onclick="extractFromSource()">Ekstrak dari Source HTML</button>
-  </details>
 
   <label for="url">URL Target Google Form:</label>
   <input id="url" placeholder="Otomatis terisi setelah ekstrak link">
@@ -63,9 +58,10 @@
     <input id="s" type="number" value="0" min="0" max="59" title="Detik">
   </div>
 
-  <div style="font-size: 12px; color: #137333; margin-top: 8px; display: flex; align-items: center; gap: 6px;">
-    <span>&#128274;</span>
-    <span><strong>Single Shot Mode</strong> (Tembak tepat 1x saat detik target tiba, dilarang tembak mendahului)</span>
+  <label for="shot_count">4. Jumlah Tembak (1 - 10x):</label>
+  <input id="shot_count" type="number" value="1" min="1" max="10" oninput="updateShotPreview(); saveState();">
+  <div id="shot_preview" style="font-size: 12px; color: #137333; margin-top: 6px; line-height: 1.4;">
+    &#128274; <strong>Single Shot</strong>: Tembak 1x tepat di <code>T+0ms</code>
   </div>
 
   <div class="row" style="margin-top: 16px;">
@@ -158,18 +154,51 @@
       // Restore saved HTML and answers on load
       window.addEventListener("DOMContentLoaded", () => {
         restoreSavedState();
+        updateShotPreview();
       });
     }
 
     let lastLoadedHtml = "";
+
+    function getShotConfig() {
+      const countEl = document.getElementById("shot_count");
+      const count = Math.max(1, Math.min(10, parseInt(countEl ? countEl.value : "1", 10) || 1));
+      if (count <= 1) {
+        return { count: 1, preFireMs: 0, intervalMs: 0 };
+      }
+      // Mulai otomatis di T-200ms (detik 59.800) dengan jeda otomatis agar selalu menyapu detik 00.000
+      const preFireMs = 200;
+      const intervalMs = Math.max(50, Math.round(200 / (count - 1)));
+      return { count, preFireMs, intervalMs };
+    }
+
+    function updateShotPreview() {
+      const { count, preFireMs, intervalMs } = getShotConfig();
+      const preview = document.getElementById("shot_preview");
+      if (!preview) return;
+
+      if (count === 1) {
+        preview.style.color = "#137333";
+        preview.innerHTML = `&#128274; <strong>Single Shot</strong>: Tembak 1x tepat di <code>T+0ms</code>`;
+        return;
+      }
+
+      const offsets = [];
+      for (let i = 0; i < count; i++) {
+        const off = -preFireMs + i * intervalMs;
+        offsets.push(`<code>T${off >= 0 ? "+" : ""}${off}ms</code>`);
+      }
+      preview.style.color = "#b78103";
+      preview.innerHTML = `&#9889; <strong>Burst ${count}x</strong> (mulai <code>-200ms</code> / 59.800, jeda ${intervalMs}ms):<br>${offsets.join(", ")}`;
+    }
 
     function saveState() {
       try {
         if (typeof localStorage === "undefined") return;
         const linkEl = document.getElementById("form_link");
         if (linkEl && linkEl.value.trim()) localStorage.setItem("war_gform_link", linkEl.value.trim());
-        const src = lastLoadedHtml || document.getElementById("source_input").value;
-        if (src) localStorage.setItem("war_gform_html", src);
+        if (lastLoadedHtml) localStorage.setItem("war_gform_html", lastLoadedHtml);
+        localStorage.setItem("war_gform_shot_cfg", JSON.stringify({ count: getShotConfig().count }));
         const answers = {};
         for (const f of loadedFields) {
           if (f.type === "checkbox") {
@@ -189,6 +218,10 @@
     function restoreSavedState() {
       try {
         if (typeof localStorage === "undefined") return;
+        const savedShot = JSON.parse(localStorage.getItem("war_gform_shot_cfg") || "null");
+        if (savedShot && savedShot.count) {
+          document.getElementById("shot_count").value = savedShot.count;
+        }
         const savedLink = localStorage.getItem("war_gform_link");
         const linkEl = document.getElementById("form_link");
         if (savedLink && linkEl && !linkEl.value) {
@@ -412,7 +445,7 @@
             return { html, finalUrl: targetUrl };
           }
           if (/accounts\.google\.com|ServiceLogin/i.test(html)) {
-            throw new Error("Form ini mewajibkan login akun Google. Gunakan Mode Manual (Paste Source HTML) di bawah.");
+            throw new Error("Form ini mewajibkan login akun Google sehingga tidak dapat diekstrak secara otomatis.");
           }
         } catch (err) {
           if (err && err.message && err.message.includes("login akun Google")) {
@@ -422,7 +455,7 @@
       }
 
       throw new Error(
-        "Gagal mengambil form dari link secara otomatis. Jalankan lewat 'python3 server.py' untuk hasil paling stabil, atau gunakan Mode Manual (Paste Source HTML)."
+        "Gagal mengambil form dari link secara otomatis. Pastikan server lokal (python3 server.py) atau endpoint API aktif."
       );
     }
 
@@ -452,42 +485,15 @@
         } else {
           statusEl.className = "";
           statusEl.innerText = "Gagal menemukan pertanyaan di link tersebut (mungkin form sudah ditutup atau butuh login).";
-          alert("Form berhasil diakses, tetapi pertanyaan tidak ditemukan. Pastikan form publik & masih dibuka, atau gunakan Mode Manual.");
+          alert("Form berhasil diakses, tetapi pertanyaan tidak ditemukan. Pastikan form publik dan masih dibuka.");
         }
       } catch (err) {
         statusEl.className = "";
         statusEl.innerText = `Gagal ekstrak: ${err.message}`;
-        const manualBox = document.getElementById("manual_details");
-        if (manualBox) manualBox.open = true;
         alert(err.message);
       } finally {
         btn.disabled = false;
         btn.innerText = origText;
-      }
-    }
-
-    function extractFromSource(silent) {
-      const srcInput = document.getElementById("source_input");
-      const src = srcInput ? srcInput.value.trim() : "";
-
-      if (!src) {
-        if (!silent) alert("Silakan paste kode HTML source Google Form terlebih dahulu!");
-        return;
-      }
-      if ((src.startsWith("http://") || src.startsWith("https://")) && !src.includes("<")) {
-        const linkEl = document.getElementById("form_link");
-        if (linkEl) linkEl.value = src;
-        if (!silent) extractFromLink();
-        return;
-      }
-
-      const parsed = parseSourceData(src);
-
-      if (parsed && parsed.fields.length > 0) {
-        lastLoadedHtml = src;
-        applyParsedForm(parsed, "", silent);
-      } else {
-        if (!silent) alert("Gagal membaca source code Google Form. Pastikan kode HTML yang di-paste lengkap dari awal sampai akhir.");
       }
     }
 
@@ -727,6 +733,8 @@
       }
     }
 
+    let burstTimeouts = [];
+
     function cancelTimer() {
       if (timer) {
         clearInterval(timer);
@@ -739,6 +747,8 @@
         cancelAnimationFrame(rafId);
         rafId = null;
       }
+      burstTimeouts.forEach(id => clearTimeout(id));
+      burstTimeouts = [];
       releaseWakeLock();
       const audioEl = document.getElementById("keep_alive_audio");
       if (audioEl) audioEl.pause();
@@ -840,6 +850,8 @@
       }
       const targetMs = targetDate.getTime();
       const targetTimeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      const { count: shotCount, preFireMs, intervalMs } = getShotConfig();
+      const fireStartMs = targetMs - preFireMs;
 
       const btn = document.getElementById("btn");
       const cancelBtn = document.getElementById("btn_cancel");
@@ -857,26 +869,47 @@
       let prewarmed1s = false;
       let tightIntervalStarted = false;
 
+      function formatTimeMs(ms) {
+        const d = new Date(ms);
+        return `${d.toTimeString().split(" ")[0]}.${String(d.getMilliseconds()).padStart(3, "0")}`;
+      }
+
       function executeSubmit() {
         const currentNow = getNow();
-        // VALIDASI KETAT: Dilarang keras tembak sebelum detik target tiba (anti-diskualifikasi)
-        if (currentNow < targetMs) return;
+        if (currentNow < fireStartMs) return;
         if (submitted) return;
         submitted = true;
         cancelTimer();
 
-        // Single Shot (Tembak tepat 1x)
-        dispatchPayload(targetUrl, form, searchParams);
+        const shotTimes = [];
+        const renderSentStatus = () => {
+          statusEl.className = "sent";
+          if (shotCount === 1) {
+            statusEl.innerHTML = `&#10004; <strong>Terkirim (1x tembak)!</strong> Ditembak pukul <strong>${shotTimes[0]}</strong> (Target: ${targetTimeStr}).`;
+          } else {
+            statusEl.innerHTML = `&#10004; <strong>Terkirim ${shotTimes.length}/${shotCount}x!</strong><br><span style="font-size:12px;font-family:monospace;">${shotTimes.join(" &bull; ")}</span><br><span style="font-size:12px;">Target: ${targetTimeStr}</span>`;
+          }
+        };
 
-        statusEl.className = "sent";
-        const d = new Date(currentNow);
-        const sentTime = `${d.toTimeString().split(" ")[0]}.${String(d.getMilliseconds()).padStart(3, "0")}`;
-        statusEl.innerHTML = `&#10004; <strong>Terkirim tepat waktu (1x tembak)!</strong> Form ditembak pada pukul <strong>${sentTime}</strong> (Target: ${targetTimeStr}).`;
+        // Tembakan #1 segera dilepas
+        dispatchPayload(targetUrl, form, searchParams);
+        shotTimes.push(formatTimeMs(currentNow));
+        renderSentStatus();
+
+        // Tembakan #2..N untuk Burst Mode
+        for (let i = 1; i < shotCount; i++) {
+          const tid = setTimeout(() => {
+            dispatchPayload(targetUrl, form, searchParams);
+            shotTimes.push(formatTimeMs(getNow()));
+            renderSentStatus();
+          }, i * intervalMs);
+          burstTimeouts.push(tid);
+        }
       }
 
       function tick() {
         const currentNow = getNow();
-        const remaining = targetMs - currentNow;
+        const remaining = fireStartMs - currentNow;
         if (remaining <= 0) {
           executeSubmit();
           return;
@@ -892,23 +925,26 @@
           try { fetch(targetUrl, { method: "HEAD", mode: "no-cors" }).catch(() => {}); } catch (e) {}
         }
 
+        const modeLabel = shotCount > 1 ? `Burst ${shotCount}x` : "1x";
+        const preLabel = preFireMs > 0 ? ` (-${preFireMs}ms)` : "";
+
         if (remaining > 1500) {
           const remSec = Math.floor(remaining / 1000);
           const remH = Math.floor(remSec / 3600);
           const remM = Math.floor((remSec % 3600) / 60);
           const remS = remSec % 60;
-          statusEl.innerHTML = `<span class="pulse-dot"></span>Timer Aktif &bull; Target: <strong>${targetTimeStr}</strong> (Sisa: ${String(remH).padStart(2, '0')}:${String(remM).padStart(2, '0')}:${String(remS).padStart(2, '0')})`;
+          statusEl.innerHTML = `<span class="pulse-dot"></span>Timer Aktif (${modeLabel}${preLabel}) &bull; Target: <strong>${targetTimeStr}</strong> (Sisa: ${String(remH).padStart(2, '0')}:${String(remM).padStart(2, '0')}:${String(remS).padStart(2, '0')})`;
         } else {
-          statusEl.innerHTML = `<span class="pulse-dot"></span>Bersiap tembak <strong>${targetTimeStr}</strong>... (${remaining}ms)`;
+          statusEl.innerHTML = `<span class="pulse-dot"></span>Bersiap tembak ${modeLabel} <strong>${targetTimeStr}${preLabel}</strong>... (${remaining}ms)`;
 
-          // Masuk fase kritis (< 1.5 detik): aktifkan loop presisi tinggi tanpa mendahului detik target
+          // Masuk fase kritis (< 1.5 detik): aktifkan loop presisi tinggi
           if (!tightIntervalStarted) {
             tightIntervalStarted = true;
             if (timer) clearInterval(timer);
             timer = setInterval(tick, 10);
 
             function tightLoop() {
-              if (getNow() >= targetMs) {
+              if (getNow() >= fireStartMs) {
                 executeSubmit();
               } else if (!submitted) {
                 rafId = requestAnimationFrame(tightLoop);
@@ -920,7 +956,7 @@
       }
 
       tick();
-      if (!submitted && getNow() < targetMs) {
+      if (!submitted && getNow() < fireStartMs) {
         timer = setInterval(tick, 50);
         initTimerWorker(tick);
         if (timerWorker) timerWorker.postMessage('start');

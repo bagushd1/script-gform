@@ -97,7 +97,7 @@ class GFormHandler(SimpleHTTPRequestHandler):
                         {
                             "ok": False,
                             "login_required": True,
-                            "error": "Form ini mewajibkan login akun Google. Gunakan Mode Manual (Paste Source HTML) di bawah.",
+                            "error": "Form ini mewajibkan login akun Google sehingga tidak dapat diekstrak secara otomatis.",
                         },
                     )
                     return
