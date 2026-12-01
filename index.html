@@ -196,9 +196,9 @@
       if (count <= 1) {
         return { count: 1, preFireMs: 0, offsets: [0] };
       }
-      // Semua tembakan burst dipadatkan strictly di T-200ms (59.800) s/d T-100ms (59.900)
-      const startOffset = -200;
-      const endOffset = -100;
+      // Semua tembakan burst dipadatkan strictly di T-330ms (59.670) s/d T-250ms (59.750)
+      const startOffset = -330;
+      const endOffset = -250;
       const offsets = [];
       for (let i = 0; i < count; i++) {
         offsets.push(Math.round(startOffset + (i * (endOffset - startOffset)) / (count - 1)));
@@ -219,7 +219,7 @@
 
       const formatted = offsets.map(off => `<code>T${off >= 0 ? "+" : ""}${off}ms</code>`);
       preview.style.color = "#b78103";
-      preview.innerHTML = `&#9889; <strong>Burst ${count}x</strong> (<code>59.800</code> &rarr; <code>59.900</code>):<br>${formatted.join(", ")}`;
+      preview.innerHTML = `&#9889; <strong>Burst ${count}x</strong> (<code>59.670</code> &rarr; <code>59.750</code>):<br>${formatted.join(", ")}`;
     }
 
     function saveState() {
@@ -551,9 +551,10 @@
 
         if (f.type === "email" || f.id === "emailAddress") {
           const input = document.createElement("input");
-          input.type = "email";
+          input.type = "text";
+          input.inputMode = "email";
           input.id = `input_${f.id}`;
-          input.placeholder = `Masukkan alamat email valid`;
+          input.placeholder = `Email valid (pisahkan | untuk multi-email)`;
           group.appendChild(input);
         } else if (f.type === "choice" && Array.isArray(f.options)) {
           const select = document.createElement("select");
