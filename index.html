@@ -166,9 +166,9 @@
       if (count <= 1) {
         return { count: 1, preFireMs: 0, intervalMs: 0 };
       }
-      // Mulai otomatis di T-200ms (detik 59.800) dengan jeda otomatis agar selalu menyapu detik 00.000
-      const preFireMs = 200;
-      const intervalMs = Math.max(50, Math.round(200 / (count - 1)));
+      // Mulai otomatis di T-100ms (detik 59.900) dengan jeda otomatis agar selalu menyapu detik 00.000
+      const preFireMs = 100;
+      const intervalMs = Math.max(50, Math.round(100 / (count - 1)));
       return { count, preFireMs, intervalMs };
     }
 
@@ -189,7 +189,7 @@
         offsets.push(`<code>T${off >= 0 ? "+" : ""}${off}ms</code>`);
       }
       preview.style.color = "#b78103";
-      preview.innerHTML = `&#9889; <strong>Burst ${count}x</strong> (mulai <code>-200ms</code> / 59.800, jeda ${intervalMs}ms):<br>${offsets.join(", ")}`;
+      preview.innerHTML = `&#9889; <strong>Burst ${count}x</strong> (mulai <code>-100ms</code> / 59.900, jeda ${intervalMs}ms):<br>${offsets.join(", ")}`;
     }
 
     function saveState() {
