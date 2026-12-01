@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """
-War GForm Timer - Local Server (Zero Dependencies, Python 3 stdlib only)
-Menyajikan index.html sekaligus proxy lokal /api/fetch-form untuk mengambil
-HTML Google Form langsung dari link tanpa terkena blokir CORS.
+War GForm Timer - Pro Local Server (Zero Dependencies, Python 3 stdlib only)
+Fitur:
+  1. Menyajikan index.html
+  2. /api/fetch-form  : Proxy lokal bebas CORS untuk ekstrak Google Form dari link
+  3. /api/time        : Google TrueTime 3-sample median edge-sync (±5ms WIB)
+  4. /api/war/fire    : Server-side Turbo Engine — N koneksi TCP+TLS pre-warmed
+                        paralel (TCP_NODELAY) + busy-wait perf_counter presisi sub-ms
+  5. /api/war/status  : Status & laporan HTTP per tembakan secara real-time
+  6. /api/war/cancel  : Batalkan jadwal war yang sedang standby
 
 Jalankan:
     python3 server.py [port]   (default port: 5500)
@@ -11,15 +17,20 @@ Jalankan:
 import email.utils
 import http.client
 import json
+import socket
+import statistics
 import sys
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
+from datetime import datetime, timezone, timedelta
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ALLOWED_HOSTS = {"docs.google.com", "forms.gle"}
+WIB_TZ = timezone(timedelta(hours=7))
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -27,33 +38,55 @@ USER_AGENT = (
 )
 
 _time_lock = threading.Lock()
-_time_cache = {"offset_ms": 0, "rtt_ms": 0, "synced_at": 0.0}
+_time_cache = {
+    "offset_ms": 0.0,
+    "rtt_ms": 0,
+    "synced_at": 0.0,
+    "samples": 0,
+}
+
+_jobs_lock = threading.Lock()
+_war_jobs = {}
 
 
-def sync_google_time(force: bool = False) -> dict:
-    """Sinkronisasi jam presisi (~±25ms) langsung ke docs.google.com dengan deteksi perpindahan detik."""
+def get_google_now_ms() -> float:
+    return time.time() * 1000.0 + _time_cache["offset_ms"]
+
+
+def format_wib_ms(epoch_ms: float) -> str:
+    dt = datetime.fromtimestamp(epoch_ms / 1000.0, tz=WIB_TZ)
+    return dt.strftime("%H:%M:%S.") + f"{dt.microsecond // 1000:03d}"
+
+
+def sync_google_time(force: bool = False, num_samples: int = 3) -> dict:
+    """Sinkronisasi jam super-presisi (±5ms) langsung ke docs.google.com dengan median multi-sampel."""
     now_mono = time.monotonic()
     with _time_lock:
-        if not force and _time_cache["synced_at"] > 0 and (now_mono - _time_cache["synced_at"]) < 60:
+        if not force and _time_cache["synced_at"] > 0 and (now_mono - _time_cache["synced_at"]) < 45:
             return dict(_time_cache)
 
         conn = None
         try:
-            conn = http.client.HTTPSConnection("docs.google.com", timeout=5)
+            conn = http.client.HTTPSConnection("docs.google.com", 443, timeout=5)
+            conn.connect()
+            if conn.sock:
+                conn.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             headers = {"User-Agent": USER_AGENT, "Connection": "keep-alive"}
 
-            # Warmup TLS + baca detik awal
+            # Warmup + baca detik awal
             conn.request("HEAD", "/generate_204", headers=headers)
             resp = conn.getresponse()
             resp.read()
             date_hdr = resp.getheader("Date")
             if not date_hdr:
                 raise RuntimeError("Header Date tidak ditemukan")
-            first_sec = int(email.utils.parsedate_to_datetime(date_hdr).timestamp())
+            last_sec = int(email.utils.parsedate_to_datetime(date_hdr).timestamp())
 
-            # Deteksi tepat saat detik server Google berpindah dari S -> S+1
-            deadline = time.monotonic() + 1.5
-            while time.monotonic() < deadline:
+            offsets = []
+            rtts = []
+            deadline = time.monotonic() + (num_samples + 1.8)
+
+            while len(offsets) < num_samples and time.monotonic() < deadline:
                 t0 = time.time()
                 conn.request("HEAD", "/generate_204", headers=headers)
                 resp = conn.getresponse()
@@ -64,23 +97,33 @@ def sync_google_time(force: bool = False) -> dict:
                 if not date_hdr:
                     break
                 cur_sec = int(email.utils.parsedate_to_datetime(date_hdr).timestamp())
-                rtt_ms = round((t1 - t0) * 1000)
+                rtt_ms = (t1 - t0) * 1000.0
 
-                if cur_sec > first_sec:
+                if cur_sec > last_sec:
                     t_mid = (t0 + t1) / 2.0
-                    offset_ms = round(cur_sec * 1000 - t_mid * 1000)
-                    _time_cache["offset_ms"] = offset_ms
-                    _time_cache["rtt_ms"] = rtt_ms
-                    _time_cache["synced_at"] = time.monotonic()
-                    return dict(_time_cache)
+                    offsets.append(cur_sec * 1000.0 - t_mid * 1000.0)
+                    rtts.append(rtt_ms)
+                    last_sec = cur_sec
+                    # Langsung tidur ~820ms mendekati transisi detik berikutnya (hemat request & cepat)
+                    if len(offsets) < num_samples:
+                        time.sleep(0.82)
+                else:
+                    time.sleep(0.012)
 
-                time.sleep(0.02)
+            if offsets:
+                median_offset = round(statistics.median(offsets), 1)
+                median_rtt = round(statistics.median(rtts))
+                _time_cache["offset_ms"] = median_offset
+                _time_cache["rtt_ms"] = median_rtt
+                _time_cache["synced_at"] = time.monotonic()
+                _time_cache["samples"] = len(offsets)
+            else:
+                t_mid = time.time()
+                _time_cache["offset_ms"] = round((last_sec + 0.5) * 1000.0 - t_mid * 1000.0, 1)
+                _time_cache["rtt_ms"] = 50
+                _time_cache["synced_at"] = time.monotonic()
+                _time_cache["samples"] = 1
 
-            # Fallback jika tidak tertangkap perpindahan detik dalam 1.5s (pakai midpoint +500ms)
-            t_mid = time.time()
-            _time_cache["offset_ms"] = round((first_sec + 0.5) * 1000 - t_mid * 1000)
-            _time_cache["rtt_ms"] = 50
-            _time_cache["synced_at"] = time.monotonic()
             return dict(_time_cache)
         finally:
             if conn:
@@ -102,13 +145,198 @@ def normalize_fetch_url(raw_url: str) -> str:
     url = raw_url.strip()
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
-    # Jika user paste link /formResponse, ubah ke /viewform agar bisa diekstrak
     if "/formResponse" in url:
         url = url.replace("/formResponse", "/viewform")
     return url
 
 
+def build_raw_post_bytes(host: str, path: str, body_str: str) -> bytes:
+    body_bytes = body_str.encode("utf-8")
+    req_lines = [
+        f"POST {path} HTTP/1.1",
+        f"Host: {host}",
+        f"User-Agent: {USER_AGENT}",
+        "Content-Type: application/x-www-form-urlencoded",
+        f"Content-Length: {len(body_bytes)}",
+        "Accept: text/html,application/xhtml+xml,*/*;q=0.8",
+        "Connection: keep-alive",
+        "",
+        "",
+    ]
+    return "\r\n".join(req_lines).encode("ascii") + body_bytes
+
+
+def open_prewarmed_socket(host: str) -> http.client.HTTPSConnection:
+    conn = http.client.HTTPSConnection(host, 443, timeout=10)
+    conn.connect()
+    if conn.sock:
+        conn.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    # Warmup TLS + HTTP keep-alive agar socket benar-benar siap di edge Google
+    conn.request("HEAD", "/generate_204", headers={"User-Agent": USER_AGENT, "Connection": "keep-alive"})
+    resp = conn.getresponse()
+    resp.read()
+    return conn
+
+
+def run_war_job(job: dict):
+    cancel_evt: threading.Event = job["cancel_event"]
+    target_url: str = job["target_url"]
+    target_ms: float = job["target_ms"]
+    shots: list = job["shots"]
+
+    parsed = urllib.parse.urlparse(target_url)
+    host = parsed.hostname
+    path = parsed.path + (f"?{parsed.query}" if parsed.query else "")
+
+    # Pre-encode semua HTTP payload sebelum standby agar 0ms CPU overhead saat tembak
+    raw_requests = [build_raw_post_bytes(host, path, s["body"]) for s in shots]
+    first_offset = min(s["offsetMs"] for s in shots)
+    first_fire_ms = target_ms + first_offset
+
+    # 1. Fase STANDBY: tunggu sampai T - 5 detik
+    job["state"] = "standby"
+    while not cancel_evt.is_set():
+        rem = first_fire_ms - get_google_now_ms()
+        if rem <= 5000:
+            break
+        # Re-sync Google TrueTime sekali lagi di T - 15 detik agar nol drift
+        if 12000 <= rem <= 16000 and not job.get("resynced"):
+            job["resynced"] = True
+            try:
+                sync_google_time(force=True, num_samples=2)
+            except Exception:
+                pass
+        time.sleep(min(0.1, max(0.01, (rem - 5000) / 1000.0)))
+
+    if cancel_evt.is_set():
+        job["state"] = "cancelled"
+        return
+
+    # 2. Fase PREWARM (T - 5s): buka N koneksi TCP+TLS paralel (TCP_NODELAY)
+    job["state"] = "prewarming"
+    conns = [None] * len(shots)
+
+    def _warm(idx):
+        try:
+            conns[idx] = open_prewarmed_socket(host)
+        except Exception:
+            conns[idx] = None
+
+    warm_threads = [threading.Thread(target=_warm, args=(i,), daemon=True) for i in range(len(shots))]
+    for t in warm_threads:
+        t.start()
+    for t in warm_threads:
+        t.join(timeout=3.5)
+
+    warmed_count = sum(1 for c in conns if c is not None)
+    job["warmed_sockets"] = warmed_count
+
+    if cancel_evt.is_set():
+        for c in conns:
+            if c:
+                try:
+                    c.close()
+                except Exception:
+                    pass
+        job["state"] = "cancelled"
+        return
+
+    # 3. Fase ARMED: jangkar waktu monotonik perf_counter untuk akurasi sub-milidetik
+    job["state"] = "armed"
+    anchor_google_ms = get_google_now_ms()
+    anchor_perf = time.perf_counter()
+
+    results = [None] * len(shots)
+
+    def _fire_shot(idx):
+        shot = shots[idx]
+        shot_target_ms = target_ms + shot["offsetMs"]
+        target_perf = anchor_perf + (shot_target_ms - anchor_google_ms) / 1000.0
+
+        # Tidur kasar hingga 20ms sebelum waktu tembak
+        while not cancel_evt.is_set():
+            left = target_perf - time.perf_counter()
+            if left <= 0.020:
+                break
+            time.sleep(min(0.02, left - 0.015))
+
+        if cancel_evt.is_set():
+            return
+
+        # Busy-wait spin-lock presisi mikrodetik (0ms OS timer jitter!)
+        while time.perf_counter() < target_perf:
+            pass
+
+        sent_google_ms = get_google_now_ms()
+        t_send = time.perf_counter()
+        conn = conns[idx]
+        try:
+            if conn is None or conn.sock is None:
+                conn = open_prewarmed_socket(host)
+            conn.sock.sendall(raw_requests[idx])
+            resp = http.client.HTTPResponse(conn.sock)
+            resp.begin()
+            status = resp.status
+            g_date = resp.getheader("Date") or ""
+            resp.read()
+            latency_ms = round((time.perf_counter() - t_send) * 1000)
+            g_wib = ""
+            if g_date:
+                try:
+                    g_dt = email.utils.parsedate_to_datetime(g_date).astimezone(WIB_TZ)
+                    g_wib = g_dt.strftime("%H:%M:%S")
+                except Exception:
+                    g_wib = g_date
+            results[idx] = {
+                "index": idx + 1,
+                "label": shot.get("label", ""),
+                "offsetMs": shot["offsetMs"],
+                "sentWib": format_wib_ms(sent_google_ms),
+                "status": status,
+                "latencyMs": latency_ms,
+                "googleTimeWib": g_wib,
+                "ok": 200 <= status < 400,
+            }
+        except Exception as e:
+            results[idx] = {
+                "index": idx + 1,
+                "label": shot.get("label", ""),
+                "offsetMs": shot["offsetMs"],
+                "sentWib": format_wib_ms(sent_google_ms),
+                "status": 0,
+                "latencyMs": round((time.perf_counter() - t_send) * 1000),
+                "googleTimeWib": "",
+                "ok": False,
+                "error": str(e),
+            }
+        finally:
+            if conn:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
+    fire_threads = [threading.Thread(target=_fire_shot, args=(i,), daemon=True) for i in range(len(shots))]
+    for t in fire_threads:
+        t.start()
+    for t in fire_threads:
+        t.join(timeout=15)
+
+    if cancel_evt.is_set():
+        job["state"] = "cancelled"
+        return
+
+    job["results"] = [r for r in results if r is not None]
+    job["state"] = "done"
+
+
 class GFormHandler(SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        # Jangan spam log untuk polling /api/war/status
+        if args and isinstance(args[0], str) and "/api/war/status" in args[0]:
+            return
+        super().log_message(format, *args)
+
     def do_GET(self):
         parsed_path = urllib.parse.urlparse(self.path)
         if parsed_path.path == "/api/fetch-form":
@@ -117,25 +345,25 @@ class GFormHandler(SimpleHTTPRequestHandler):
         if parsed_path.path == "/api/time":
             self.handle_time(parsed_path.query)
             return
+        if parsed_path.path == "/api/war/status":
+            self.handle_war_status(parsed_path.query)
+            return
         super().do_GET()
 
-    def handle_time(self, query_string: str):
-        params = urllib.parse.parse_qs(query_string)
-        force = (params.get("force") or ["0"])[0] == "1"
-        try:
-            info = sync_google_time(force=force)
-            server_time_ms = round(time.time() * 1000 + info["offset_ms"])
-            self.send_json(
-                200,
-                {
-                    "ok": True,
-                    "serverTimeMs": server_time_ms,
-                    "googleOffsetMs": info["offset_ms"],
-                    "rttMs": info["rtt_ms"],
-                },
-            )
-        except Exception as e:
-            self.send_json(502, {"ok": False, "error": f"Gagal sinkronisasi waktu Google: {e}"})
+    def do_POST(self):
+        parsed_path = urllib.parse.urlparse(self.path)
+        if parsed_path.path == "/api/war/fire":
+            self.handle_war_fire()
+            return
+        if parsed_path.path == "/api/war/cancel":
+            self.handle_war_cancel()
+            return
+        self.send_json(404, {"ok": False, "error": "Endpoint tidak ditemukan."})
+
+    def read_json_body(self) -> dict:
+        length = int(self.headers.get("Content-Length") or "0")
+        raw = self.rfile.read(length) if length > 0 else b"{}"
+        return json.loads(raw.decode("utf-8"))
 
     def send_json(self, status_code: int, payload: dict):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -145,6 +373,100 @@ class GFormHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def handle_time(self, query_string: str):
+        params = urllib.parse.parse_qs(query_string)
+        force = (params.get("force") or ["0"])[0] == "1"
+        try:
+            info = sync_google_time(force=force)
+            server_time_ms = round(time.time() * 1000.0 + info["offset_ms"])
+            self.send_json(
+                200,
+                {
+                    "ok": True,
+                    "serverTimeMs": server_time_ms,
+                    "googleOffsetMs": info["offset_ms"],
+                    "rttMs": info["rtt_ms"],
+                    "samples": info["samples"],
+                    "wib": format_wib_ms(server_time_ms),
+                },
+            )
+        except Exception as e:
+            self.send_json(502, {"ok": False, "error": f"Gagal sinkronisasi waktu Google: {e}"})
+
+    def handle_war_fire(self):
+        try:
+            data = self.read_json_body()
+            target_url = (data.get("targetUrl") or "").strip()
+            target_ms = float(data.get("targetMs") or 0)
+            shots = data.get("shots") or []
+
+            if not is_allowed_gform_url(target_url):
+                self.send_json(400, {"ok": False, "error": "URL target bukan Google Form yang valid."})
+                return
+            if not shots or len(shots) > 15:
+                self.send_json(400, {"ok": False, "error": "Jumlah tembakan harus antara 1 sampai 15."})
+                return
+
+            # Pastikan Google TrueTime sudah tersinkronisasi
+            sync_google_time(force=False)
+
+            job_id = uuid.uuid4().hex[:10]
+            job = {
+                "id": job_id,
+                "target_url": target_url,
+                "target_ms": target_ms,
+                "shots": shots,
+                "state": "standby",
+                "warmed_sockets": 0,
+                "results": [],
+                "cancel_event": threading.Event(),
+            }
+            with _jobs_lock:
+                # Batalkan job lama yang masih jalan agar tidak bentrok
+                for old in _war_jobs.values():
+                    if old["state"] in ("standby", "prewarming", "armed"):
+                        old["cancel_event"].set()
+                _war_jobs[job_id] = job
+
+            threading.Thread(target=run_war_job, args=(job,), daemon=True).start()
+            self.send_json(200, {"ok": True, "jobId": job_id, "googleOffsetMs": _time_cache["offset_ms"]})
+        except Exception as e:
+            self.send_json(500, {"ok": False, "error": f"Gagal menjadwalkan war: {e}"})
+
+    def handle_war_status(self, query_string: str):
+        params = urllib.parse.parse_qs(query_string)
+        job_id = (params.get("id") or [""])[0]
+        with _jobs_lock:
+            job = _war_jobs.get(job_id)
+        if not job:
+            self.send_json(404, {"ok": False, "error": "Job tidak ditemukan."})
+            return
+        self.send_json(
+            200,
+            {
+                "ok": True,
+                "id": job["id"],
+                "state": job["state"],
+                "warmedSockets": job["warmed_sockets"],
+                "totalShots": len(job["shots"]),
+                "results": job["results"],
+            },
+        )
+
+    def handle_war_cancel(self):
+        try:
+            data = self.read_json_body()
+            job_id = data.get("jobId")
+            with _jobs_lock:
+                if job_id and job_id in _war_jobs:
+                    _war_jobs[job_id]["cancel_event"].set()
+                else:
+                    for job in _war_jobs.values():
+                        job["cancel_event"].set()
+            self.send_json(200, {"ok": True})
+        except Exception as e:
+            self.send_json(500, {"ok": False, "error": str(e)})
 
     def handle_fetch_form(self, query_string: str):
         params = urllib.parse.parse_qs(query_string)
@@ -226,7 +548,13 @@ def main():
         print(f"Coba port lain, contoh: python3 server.py {port + 1}")
         sys.exit(1)
 
-    print(f"War GForm Timer berjalan di: http://{host}:{port}")
+    print(f"War GForm Pro Engine berjalan di: http://{host}:{port}")
+    print("Sinkronisasi awal Google TrueTime (WIB)...")
+    try:
+        info = sync_google_time(force=True, num_samples=3)
+        print(f"Google TrueTime siap! Offset: {info['offset_ms']:+.1f}ms | RTT: {info['rtt_ms']}ms ({info['samples']} sampel)")
+    except Exception as e:
+        print(f"Peringatan sync awal gagal (akan dicoba ulang otomatis): {e}")
     print("Tekan Ctrl+C untuk berhenti.")
     try:
         server.serve_forever()

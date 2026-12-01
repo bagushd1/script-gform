@@ -33,9 +33,11 @@
   <div class="clock-box">
     <div id="clock" class="clock-time">--:--:--</div>
     <div class="clock-meta">
-      <span>Waktu Server</span>
+      <span>Google WIB</span>
       <span id="sync_badge" style="font-size: 11px; color: #137333; background: #e6f4ea; padding: 2px 6px; border-radius: 4px; font-weight: 600;">Sync...</span>
+      <a href="#" onclick="event.preventDefault(); syncServerTime(true);" style="font-size: 11px; color: #0b57d0; text-decoration: none; font-weight: 600;">Sync Ulang</a>
     </div>
+    <div id="engine_badge" style="margin-top: 6px; font-size: 11px; color: #555;">Mendeteksi engine...</div>
   </div>
 
   <label for="form_link">1. Masukkan Link Google Form:</label>
@@ -59,8 +61,21 @@
     <input id="s" type="number" value="0" min="0" max="59" title="Detik">
   </div>
 
-  <label for="shot_count">4. Jumlah Tembak (1 - 10x):</label>
-  <input id="shot_count" type="number" value="1" min="1" max="10" oninput="updateShotPreview(); saveState();">
+  <label>4. Pengaturan Tembak (Burst / Pre-Fire):</label>
+  <div class="row" style="margin-top: 4px;">
+    <div style="flex: 1;">
+      <div class="hint">Jumlah (1-10x)</div>
+      <input id="shot_count" type="number" value="1" min="1" max="10" oninput="updateShotPreview(); saveState();">
+    </div>
+    <div style="flex: 1;">
+      <div class="hint">Mulai (ms)</div>
+      <input id="start_offset_ms" type="number" value="-260" min="-1500" max="500" step="10" oninput="updateShotPreview(); saveState();">
+    </div>
+    <div style="flex: 1;">
+      <div class="hint">Akhir (ms)</div>
+      <input id="end_offset_ms" type="number" value="-150" min="-1500" max="500" step="10" oninput="updateShotPreview(); saveState();">
+    </div>
+  </div>
   <div id="shot_preview" style="font-size: 12px; color: #137333; margin-top: 6px; line-height: 1.4;">
     &#128274; <strong>Single Shot</strong>: Tembak 1x tepat di <code>T+0ms</code>
   </div>
@@ -85,28 +100,48 @@
     let wakeLock = null;
     let currentFormMeta = { pageHistory: "0", fbzx: null, fvv: "1" };
     let serverTimeOffset = 0;
+    let serverEngineAvailable = false;
+    let activeServerJobId = null;
+    let serverPollTimer = null;
 
     function getNow() {
       return Date.now() + serverTimeOffset;
     }
 
-    async function syncServerTime() {
+    function formatWibTime(epochMs, includeMs) {
+      const wib = new Date(epochMs + 7 * 3600 * 1000);
+      const hh = String(wib.getUTCHours()).padStart(2, "0");
+      const mm = String(wib.getUTCMinutes()).padStart(2, "0");
+      const ss = String(wib.getUTCSeconds()).padStart(2, "0");
+      if (!includeMs) return `${hh}:${mm}:${ss}`;
+      return `${hh}:${mm}:${ss}.${String(wib.getUTCMilliseconds()).padStart(3, "0")}`;
+    }
+
+    async function syncServerTime(force) {
       const badge = document.getElementById("sync_badge");
-      // 1. Prioritas: TrueTime edge-sync langsung ke docs.google.com lewat server.py (/api/time) — akurasi ±25ms
+      const engBadge = document.getElementById("engine_badge");
+      if (force && badge) badge.innerText = "Syncing Google...";
+
+      // 1. Prioritas: TrueTime 3-sample median edge-sync langsung ke docs.google.com via server.py (/api/time)
       if (location.protocol === "http:" || location.protocol === "https:") {
         try {
           const t0 = performance.now();
-          const res = await fetch("/api/time", { cache: "no-store" });
+          const res = await fetch(`/api/time${force ? "?force=1" : ""}`, { cache: "no-store" });
           const t1 = performance.now();
           if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
             const data = await res.json();
             if (data.ok && typeof data.serverTimeMs === "number") {
+              serverEngineAvailable = true;
               const localRtt = Math.round((t1 - t0) / 2);
               serverTimeOffset = (data.serverTimeMs + localRtt) - Date.now();
               if (badge) {
                 const sign = serverTimeOffset >= 0 ? "+" : "";
                 const rttInfo = data.rttMs ? ` | RTT ${data.rttMs}ms` : "";
-                badge.innerText = `Google Sync (${sign}${serverTimeOffset}ms${rttInfo})`;
+                badge.innerText = `TrueTime (${sign}${serverTimeOffset}ms${rttInfo})`;
+              }
+              if (engBadge) {
+                engBadge.style.color = "#0b57d0";
+                engBadge.innerHTML = `&#9889; <strong>Server Turbo Engine</strong> (Multi-Socket TLS + TCP_NODELAY + Spin-Lock)`;
               }
               return;
             }
@@ -114,7 +149,13 @@
         } catch (e) {}
       }
 
-      // 2. Fallback static: HTTP Date header + 500ms midpoint correction (mengatasi truncating 1 detik)
+      serverEngineAvailable = false;
+      if (engBadge) {
+        engBadge.style.color = "#666";
+        engBadge.innerText = "Browser Engine (Jalankan python3 server.py untuk Turbo Multi-Socket)";
+      }
+
+      // 2. Fallback static: HTTP Date header + 500ms midpoint correction
       try {
         const t0 = performance.now();
         const res = await fetch("https://api.github.com", { method: "HEAD", cache: "no-store" });
@@ -157,18 +198,18 @@
 
     function updateClock() {
       const el = document.getElementById("clock");
-      if (el) el.innerText = new Date(getNow()).toTimeString().split(" ")[0];
+      if (el) el.innerText = formatWibTime(getNow(), false);
     }
 
     // Cegah tab tertutup secara tidak sengaja saat timer aktif & jalankan jam real-time
     if (typeof window !== "undefined") {
       updateClock();
-      setInterval(updateClock, 1000);
+      setInterval(updateClock, 100);
       syncServerTime();
-      setInterval(syncServerTime, 60000);
+      setInterval(() => syncServerTime(false), 45000);
 
       window.addEventListener("beforeunload", (e) => {
-        if (timer) {
+        if (timer || activeServerJobId) {
           e.preventDefault();
           e.returnValue = "Timer sedang berjalan! Jika ditutup, form gagal terkirim.";
         }
@@ -192,34 +233,41 @@
 
     function getShotConfig() {
       const countEl = document.getElementById("shot_count");
+      const startEl = document.getElementById("start_offset_ms");
+      const endEl = document.getElementById("end_offset_ms");
       const count = Math.max(1, Math.min(10, parseInt(countEl ? countEl.value : "1", 10) || 1));
+      let startOffset = parseInt(startEl ? startEl.value : "-260", 10);
+      let endOffset = parseInt(endEl ? endEl.value : "-150", 10);
+      if (isNaN(startOffset)) startOffset = -260;
+      if (isNaN(endOffset)) endOffset = -150;
+      if (endOffset < startOffset) [startOffset, endOffset] = [endOffset, startOffset];
+
       if (count <= 1) {
-        return { count: 1, preFireMs: 0, offsets: [0] };
+        return { count: 1, preFireMs: Math.max(0, -startOffset), offsets: [startOffset < 0 ? startOffset : 0] };
       }
-      // Semua tembakan burst dipadatkan strictly di T-260ms (59.740) s/d T-150ms (59.850)
-      const startOffset = -260;
-      const endOffset = -150;
       const offsets = [];
       for (let i = 0; i < count; i++) {
         offsets.push(Math.round(startOffset + (i * (endOffset - startOffset)) / (count - 1)));
       }
-      return { count, preFireMs: -startOffset, offsets };
+      return { count, preFireMs: Math.max(0, -startOffset), offsets };
     }
 
     function updateShotPreview() {
       const { count, offsets } = getShotConfig();
+      const endEl = document.getElementById("end_offset_ms");
+      if (endEl) endEl.disabled = count <= 1;
       const preview = document.getElementById("shot_preview");
       if (!preview) return;
 
+      const formatted = offsets.map(off => `<code>T${off >= 0 ? "+" : ""}${off}ms</code>`);
       if (count === 1) {
         preview.style.color = "#137333";
-        preview.innerHTML = `&#128274; <strong>Single Shot</strong>: Tembak 1x tepat di <code>T+0ms</code>`;
+        preview.innerHTML = `&#128274; <strong>Single Shot</strong>: Tembak 1x di ${formatted[0]}`;
         return;
       }
 
-      const formatted = offsets.map(off => `<code>T${off >= 0 ? "+" : ""}${off}ms</code>`);
       preview.style.color = "#b78103";
-      preview.innerHTML = `&#9889; <strong>Burst ${count}x</strong> (<code>59.740</code> &rarr; <code>59.850</code>):<br>${formatted.join(", ")}`;
+      preview.innerHTML = `&#9889; <strong>Burst ${count}x</strong>:<br>${formatted.join(", ")}`;
     }
 
     function saveState() {
@@ -779,6 +827,19 @@
         clearInterval(timer);
         timer = null;
       }
+      if (serverPollTimer) {
+        clearInterval(serverPollTimer);
+        serverPollTimer = null;
+      }
+      if (activeServerJobId) {
+        const jid = activeServerJobId;
+        activeServerJobId = null;
+        fetch("/api/war/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId: jid })
+        }).catch(() => {});
+      }
       if (timerWorker) {
         timerWorker.postMessage('stop');
       }
@@ -877,29 +938,43 @@
       const { count: shotCount, preFireMs, offsets: shotOffsets } = getShotConfig();
       const { form } = preparePayload(targetUrl, entries);
       const shotPayloads = [];
+      const shotLabels = [];
       for (let i = 0; i < shotCount; i++) {
         const sp = new URLSearchParams();
         if (currentFormMeta.pageHistory) sp.append("pageHistory", currentFormMeta.pageHistory);
         if (currentFormMeta.fbzx) sp.append("fbzx", currentFormMeta.fbzx);
         if (currentFormMeta.fvv) sp.append("fvv", currentFormMeta.fvv);
-        getEntriesToSubmit(i).forEach(([k, v]) => sp.append(k, v));
+        const curEntries = getEntriesToSubmit(i);
+        curEntries.forEach(([k, v]) => sp.append(k, v));
         shotPayloads.push(sp);
+
+        // Cari label varian (misal nama berbeda) untuk laporan per-tembakan
+        let lbl = "";
+        for (const f of loadedFields) {
+          const el = document.getElementById(`input_${f.id}`);
+          if (el && el.value && el.value.includes("|")) {
+            lbl = resolveVariant(el.value.trim(), i);
+            break;
+          }
+        }
+        shotLabels.push(lbl);
       }
 
       const h = parseInt(document.getElementById("h").value, 10);
       const m = parseInt(document.getElementById("m").value, 10);
       const s = parseInt(document.getElementById("s").value, 10);
 
-      const now = new Date(getNow());
-      let targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, s, 0);
-      if (targetDate.getTime() <= now.getTime()) {
-        if (now.getTime() - targetDate.getTime() > 5000) {
-          targetDate.setDate(targetDate.getDate() + 1);
+      // Hitung targetMs murni berdasarkan jam WIB (UTC+7)
+      const nowMs = getNow();
+      const wibNow = new Date(nowMs + 7 * 3600 * 1000);
+      let targetMs = Date.UTC(wibNow.getUTCFullYear(), wibNow.getUTCMonth(), wibNow.getUTCDate(), h - 7, m, s, 0);
+      if (targetMs <= nowMs) {
+        if (nowMs - targetMs > 5000) {
+          targetMs += 24 * 3600 * 1000;
         }
       }
-      const targetMs = targetDate.getTime();
-      const targetTimeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-      const fireStartMs = targetMs - preFireMs;
+      const targetTimeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} WIB`;
+      const fireStartMs = targetMs + shotOffsets[0];
 
       const btn = document.getElementById("btn");
       const cancelBtn = document.getElementById("btn_cancel");
@@ -912,6 +987,77 @@
 
       requestWakeLock();
       if (audioEl) audioEl.play().catch(() => {});
+
+      // MODE PRO: Jika Server Turbo Engine (server.py) aktif, serahkan penembakan ke multi-socket TLS + spin-lock Python!
+      if (serverEngineAvailable) {
+        const shotsPayload = shotPayloads.map((sp, i) => ({
+          offsetMs: shotOffsets[i],
+          body: sp.toString(),
+          label: shotLabels[i]
+        }));
+        statusEl.innerHTML = `<span class="pulse-dot"></span>Mengirim jadwal ke <strong>Server Turbo Engine</strong>...`;
+        fetch("/api/war/fire", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ targetUrl, targetMs, shots: shotsPayload })
+        })
+          .then(r => r.json())
+          .then(data => {
+            if (!data.ok) {
+              throw new Error(data.error || "Server menolak jadwal war.");
+            }
+            activeServerJobId = data.jobId;
+            const pollFn = async () => {
+              if (!activeServerJobId) return;
+              try {
+                const res = await fetch(`/api/war/status?id=${encodeURIComponent(activeServerJobId)}`, { cache: "no-store" });
+                const st = await res.json();
+                if (!st.ok) return;
+
+                const rem = Math.max(0, fireStartMs - getNow());
+                const remSec = Math.floor(rem / 1000);
+                const remH = Math.floor(remSec / 3600);
+                const remM = Math.floor((remSec % 3600) / 60);
+                const remS = remSec % 60;
+                const remStr = `${String(remH).padStart(2, '0')}:${String(remM).padStart(2, '0')}:${String(remS).padStart(2, '0')}`;
+
+                if (st.state === "standby") {
+                  statusEl.innerHTML = `<span class="pulse-dot"></span><strong>Turbo Standby</strong> (${shotCount}x) &bull; Target: <strong>${targetTimeStr}</strong> (Sisa: ${remStr})`;
+                } else if (st.state === "prewarming") {
+                  statusEl.innerHTML = `<span class="pulse-dot"></span><strong>Pre-warming ${st.totalShots} TLS Sockets</strong> (TCP_NODELAY)...`;
+                } else if (st.state === "armed") {
+                  statusEl.innerHTML = `<span class="pulse-dot"></span><strong>ARMED!</strong> ${st.warmedSockets}/${st.totalShots} TLS sockets siap &bull; Spin-lock <strong>${targetTimeStr}</strong> (${rem}ms)`;
+                } else if (st.state === "done") {
+                  activeServerJobId = null;
+                  cancelTimer();
+                  const okCount = (st.results || []).filter(r => r.ok).length;
+                  statusEl.className = "sent";
+                  const lines = (st.results || []).map(r => {
+                    const tag = r.label ? `[${r.label}] ` : "";
+                    const icon = r.ok ? "&#10004;" : "&#10060;";
+                    const gTime = r.googleTimeWib ? ` | Google: <strong>${r.googleTimeWib}</strong>` : "";
+                    return `${icon} #${r.index} ${tag}<code>T${r.offsetMs >= 0 ? "+" : ""}${r.offsetMs}ms</code> &rarr; ${r.sentWib} | HTTP ${r.status} (${r.latencyMs}ms)${gTime}`;
+                  });
+                  statusEl.innerHTML = `<strong>&#9889; Turbo Selesai: ${okCount}/${st.totalShots} HTTP 200 OK!</strong><div style="margin-top:6px;font-size:11px;font-family:monospace;line-height:1.5;">${lines.join("<br>")}</div>`;
+                } else if (st.state === "cancelled") {
+                  activeServerJobId = null;
+                  cancelTimer();
+                  statusEl.className = "";
+                  statusEl.innerText = "Status: Timer dibatalkan.";
+                }
+              } catch (e) {}
+            };
+            pollFn();
+            serverPollTimer = setInterval(pollFn, 150);
+          })
+          .catch(err => {
+            cancelTimer();
+            statusEl.className = "";
+            statusEl.innerText = `Gagal Turbo Engine: ${err.message}`;
+            alert(`Gagal menjadwalkan Turbo Engine: ${err.message}`);
+          });
+        return;
+      }
 
       let prewarmed3s = false;
       let prewarmed1s = false;
