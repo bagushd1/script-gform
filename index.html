@@ -12,6 +12,9 @@
     .btn-main { margin-top: 20px; background: #0b57d0; color: #fff; font-weight: bold; border: none; cursor: pointer; transition: background 0.15s; }
     .btn-main:disabled { background: #888; cursor: not-allowed; opacity: 0.7; }
     .btn-action { background: #1a73e8; color: #fff; border: none; cursor: pointer; font-weight: 600; padding: 10px; margin-top: 6px; }
+    .btn-action:disabled { background: #888; cursor: not-allowed; opacity: 0.7; }
+    details.manual-box { margin-top: 10px; padding: 8px 10px; background: #f8f9fa; border: 1px dashed #ccc; border-radius: 6px; }
+    details.manual-box summary { cursor: pointer; font-size: 12px; font-weight: 600; color: #555; user-select: none; }
     #status { margin-top: 15px; font-size: 14px; padding: 12px; background: #f0f4f9; border: 1px solid #d0d7de; border-radius: 6px; font-weight: 500; transition: all 0.2s ease; }
     #status.waiting { background: #fff8e1; border-color: #ffe082; color: #b78103; }
     #status.sent { background: #e8f5e9; border-color: #a5d6a7; color: #1b5e20; }
@@ -33,13 +36,20 @@
     </div>
   </div>
 
-  <label for="source_input">1. Paste Source HTML Google Form (Ctrl+U):</label>
-  <div class="hint">Buka form &gt; tekan Ctrl+U (atau ketik <code>view-source:</code> di HP) &gt; salin semua &gt; paste di bawah:</div>
-  <textarea id="source_input" rows="4" placeholder="Paste kode HTML source Google Form di sini..." onpaste="setTimeout(extractFromSource, 100)"></textarea>
-  <button type="button" class="btn-action" onclick="extractFromSource()">Ekstrak Form</button>
+  <label for="form_link">1. Masukkan Link Google Form:</label>
+  <div class="hint">Mendukung link <code>docs.google.com/forms/...</code> maupun shortlink <code>forms.gle/...</code></div>
+  <input id="form_link" type="url" placeholder="https://docs.google.com/forms/d/e/.../viewform atau https://forms.gle/..." onkeydown="if(event.key==='Enter'){event.preventDefault();extractFromLink();}">
+  <button type="button" id="btn_extract_link" class="btn-action" onclick="extractFromLink()">Ekstrak dari Link</button>
+
+  <details id="manual_details" class="manual-box">
+    <summary>Mode Manual: Paste Source HTML (jika form butuh login / gagal ambil otomatis)</summary>
+    <div class="hint" style="margin-top: 6px;">Buka form &gt; tekan Ctrl+U (atau ketik <code>view-source:</code> di HP) &gt; salin semua &gt; paste di bawah:</div>
+    <textarea id="source_input" rows="4" placeholder="Paste kode HTML source Google Form di sini..." onpaste="setTimeout(extractFromSource, 100)"></textarea>
+    <button type="button" class="btn-action" onclick="extractFromSource()">Ekstrak dari Source HTML</button>
+  </details>
 
   <label for="url">URL Target Google Form:</label>
-  <input id="url" placeholder="Otomatis terisi setelah ekstrak source HTML">
+  <input id="url" placeholder="Otomatis terisi setelah ekstrak link">
 
   <div id="fields-container" style="display:none;">
     <div style="font-weight: 600; font-size: 14px; margin-bottom: 8px; color: #0b57d0;">2. Isi Jawaban Form:</div>
@@ -61,9 +71,8 @@
   <div class="row" style="margin-top: 16px;">
     <button id="btn" class="btn-main" style="margin-top: 0;" onclick="startWar()">Pasang Timer</button>
     <button id="btn_cancel" class="btn-action" style="margin-top: 0; background: #c5221f; display: none;" onclick="cancelTimer()">Batal</button>
-    <button id="btn_export" class="btn-action" style="margin-top: 0; background: #1a73e8; display: none;" onclick="exportCloudShellConfig()">Ekspor Config Cloud Shell</button>
   </div>
-  <div id="status">Status: Silakan paste source HTML form untuk mulai.</div>
+  <div id="status">Status: Silakan masukkan link Google Form untuk mulai.</div>
 
   <!-- Audio hening untuk mencegah browser HP menidurkan proses saat di-minimize -->
   <audio id="keep_alive_audio" loop playsinline style="display:none;" src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"></audio>
@@ -152,10 +161,14 @@
       });
     }
 
+    let lastLoadedHtml = "";
+
     function saveState() {
       try {
         if (typeof localStorage === "undefined") return;
-        const src = document.getElementById("source_input").value;
+        const linkEl = document.getElementById("form_link");
+        if (linkEl && linkEl.value.trim()) localStorage.setItem("war_gform_link", linkEl.value.trim());
+        const src = lastLoadedHtml || document.getElementById("source_input").value;
         if (src) localStorage.setItem("war_gform_html", src);
         const answers = {};
         for (const f of loadedFields) {
@@ -176,22 +189,30 @@
     function restoreSavedState() {
       try {
         if (typeof localStorage === "undefined") return;
+        const savedLink = localStorage.getItem("war_gform_link");
+        const linkEl = document.getElementById("form_link");
+        if (savedLink && linkEl && !linkEl.value) {
+          linkEl.value = savedLink;
+        }
         const savedHtml = localStorage.getItem("war_gform_html");
-        if (savedHtml && !document.getElementById("source_input").value) {
-          document.getElementById("source_input").value = savedHtml;
-          extractFromSource(true);
-          const savedAnswers = JSON.parse(localStorage.getItem("war_gform_answers") || "{}");
-          for (const [k, v] of Object.entries(savedAnswers)) {
-            if (Array.isArray(v)) {
-              v.forEach(val => {
-                const cb = document.querySelector(`input[name="${k}"][value="${val}"]`);
-                if (cb) cb.checked = true;
-              });
-            } else {
-              const el = document.getElementById(`input_${k}`) || document.getElementById(k);
-              if (el) {
-                el.value = v;
-                if (el.tagName === "SELECT") toggleOther(el, k);
+        if (savedHtml) {
+          const parsed = parseSourceData(savedHtml);
+          if (parsed && parsed.fields.length > 0) {
+            lastLoadedHtml = savedHtml;
+            applyParsedForm(parsed, savedLink || "", true);
+            const savedAnswers = JSON.parse(localStorage.getItem("war_gform_answers") || "{}");
+            for (const [k, v] of Object.entries(savedAnswers)) {
+              if (Array.isArray(v)) {
+                v.forEach(val => {
+                  const cb = document.querySelector(`input[name="${k}"][value="${val}"]`);
+                  if (cb) cb.checked = true;
+                });
+              } else {
+                const el = document.getElementById(`input_${k}`) || document.getElementById(k);
+                if (el) {
+                  el.value = v;
+                  if (el.tagName === "SELECT") toggleOther(el, k);
+                }
               }
             }
           }
@@ -214,7 +235,10 @@
     }
 
     function normalizeUrl(url) {
-      return url.trim().replace(/\/viewform(\?.*)?$/, "/formResponse");
+      let clean = url.trim().split("?")[0].split("#")[0];
+      if (/\/formResponse\/?$/.test(clean)) return clean.replace(/\/$/, "");
+      if (/\/(viewform|edit)\/?$/.test(clean)) return clean.replace(/\/(viewform|edit)\/?$/, "/formResponse");
+      return clean.replace(/\/$/, "") + "/formResponse";
     }
 
     function parseSourceData(source) {
@@ -317,33 +341,151 @@
       }
     }
 
+    function applyParsedForm(parsed, fallbackUrl, silent) {
+      const statusEl = document.getElementById("status");
+      if (parsed.formPath) {
+        document.getElementById("url").value = `https://docs.google.com/forms/d/${parsed.formPath}/viewform`;
+      } else if (fallbackUrl && fallbackUrl.includes("docs.google.com/forms")) {
+        document.getElementById("url").value = fallbackUrl.split("?")[0].replace(/\/formResponse\/?$/, "/viewform");
+      }
+      currentFormMeta = { pageHistory: parsed.pageHistory, fbzx: parsed.fbzx, fvv: parsed.fvv };
+      renderDynamicFields(parsed.fields);
+      statusEl.className = "";
+      statusEl.innerText = `Berhasil mengekstrak ${parsed.fields.length} pertanyaan! Silakan isi jawaban di bawah.`;
+      if (!silent) saveState();
+    }
+
+    async function fetchFormHtmlByLink(rawUrl) {
+      let targetUrl = rawUrl.trim();
+      if (!/^https?:\/\//i.test(targetUrl)) targetUrl = "https://" + targetUrl;
+
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(targetUrl);
+      } catch (e) {
+        throw new Error("Format link tidak valid.");
+      }
+
+      const host = parsedUrl.hostname.toLowerCase();
+      if (host !== "docs.google.com" && host !== "forms.gle") {
+        throw new Error("Hanya mendukung link docs.google.com/forms atau forms.gle.");
+      }
+      if (targetUrl.includes("/formResponse")) {
+        targetUrl = targetUrl.replace("/formResponse", "/viewform");
+      }
+
+      // 1. Prioritas utama: proxy lokal dari server.py (/api/fetch-form) — bebas CORS & super cepat
+      if (location.protocol === "http:" || location.protocol === "https:") {
+        try {
+          const localRes = await fetch(`/api/fetch-form?url=${encodeURIComponent(targetUrl)}`);
+          const contentType = localRes.headers.get("content-type") || "";
+          if (contentType.includes("application/json")) {
+            const data = await localRes.json();
+            if (data.ok && data.html) {
+              return { html: data.html, finalUrl: data.url || targetUrl };
+            }
+            if (data.error) {
+              throw new Error(data.error);
+            }
+          }
+        } catch (err) {
+          // Jika error berasal dari response JSON valid server.py (misal butuh login / HTTP error Google), langsung lempar
+          if (err && err.message && !/Failed to fetch|NetworkError|Load failed/i.test(err.message)) {
+            throw err;
+          }
+        }
+      }
+
+      // 2. Fallback untuk static hosting / GitHub Pages / file://: public CORS proxies
+      const proxies = [
+        url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+        url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+        url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
+      ];
+
+      for (const buildProxyUrl of proxies) {
+        try {
+          const res = await fetch(buildProxyUrl(targetUrl));
+          if (!res.ok) continue;
+          const html = await res.text();
+          if (html.includes("FB_PUBLIC_LOAD_DATA_")) {
+            return { html, finalUrl: targetUrl };
+          }
+          if (/accounts\.google\.com|ServiceLogin/i.test(html)) {
+            throw new Error("Form ini mewajibkan login akun Google. Gunakan Mode Manual (Paste Source HTML) di bawah.");
+          }
+        } catch (err) {
+          if (err && err.message && err.message.includes("login akun Google")) {
+            throw err;
+          }
+        }
+      }
+
+      throw new Error(
+        "Gagal mengambil form dari link secara otomatis. Jalankan lewat 'python3 server.py' untuk hasil paling stabil, atau gunakan Mode Manual (Paste Source HTML)."
+      );
+    }
+
+    async function extractFromLink() {
+      const linkInput = document.getElementById("form_link");
+      const btn = document.getElementById("btn_extract_link");
+      const statusEl = document.getElementById("status");
+      const rawUrl = linkInput ? linkInput.value.trim() : "";
+
+      if (!rawUrl) {
+        alert("Silakan masukkan link Google Form terlebih dahulu!");
+        return;
+      }
+
+      btn.disabled = true;
+      const origText = btn.innerText;
+      btn.innerText = "Mengambil & mengekstrak form...";
+      statusEl.className = "waiting";
+      statusEl.innerHTML = `<span class="pulse-dot"></span>Mengambil struktur Google Form dari link...`;
+
+      try {
+        const { html, finalUrl } = await fetchFormHtmlByLink(rawUrl);
+        const parsed = parseSourceData(html);
+        if (parsed && parsed.fields.length > 0) {
+          lastLoadedHtml = html;
+          applyParsedForm(parsed, finalUrl, false);
+        } else {
+          statusEl.className = "";
+          statusEl.innerText = "Gagal menemukan pertanyaan di link tersebut (mungkin form sudah ditutup atau butuh login).";
+          alert("Form berhasil diakses, tetapi pertanyaan tidak ditemukan. Pastikan form publik & masih dibuka, atau gunakan Mode Manual.");
+        }
+      } catch (err) {
+        statusEl.className = "";
+        statusEl.innerText = `Gagal ekstrak: ${err.message}`;
+        const manualBox = document.getElementById("manual_details");
+        if (manualBox) manualBox.open = true;
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = origText;
+      }
+    }
+
     function extractFromSource(silent) {
       const srcInput = document.getElementById("source_input");
       const src = srcInput ? srcInput.value.trim() : "";
-      const statusEl = document.getElementById("status");
 
       if (!src) {
         if (!silent) alert("Silakan paste kode HTML source Google Form terlebih dahulu!");
         return;
       }
-      if (src.startsWith("http://") || src.startsWith("https://") || (src.includes("docs.google.com/forms") && !src.includes("<"))) {
-        if (!silent) alert("Perhatian: Yang Anda paste adalah LINK URL form, bukan source code HTML!\n\nCara mengambil Source Code:\n1. Buka link Google Form di tab baru\n2. Tekan Ctrl + U (atau di browser HP ketik 'view-source:' di depan link)\n3. Tekan Ctrl + A (Select All) lalu Ctrl + C (Copy)\n4. Paste semua kode HTML ke kotak ini, lalu klik 'Ekstrak Form'.");
+      if ((src.startsWith("http://") || src.startsWith("https://")) && !src.includes("<")) {
+        const linkEl = document.getElementById("form_link");
+        if (linkEl) linkEl.value = src;
+        if (!silent) extractFromLink();
         return;
       }
 
       const parsed = parseSourceData(src);
 
       if (parsed && parsed.fields.length > 0) {
-        if (parsed.formPath) {
-          document.getElementById("url").value = `https://docs.google.com/forms/d/${parsed.formPath}/viewform`;
-        }
-        currentFormMeta = { pageHistory: parsed.pageHistory, fbzx: parsed.fbzx, fvv: parsed.fvv };
-        renderDynamicFields(parsed.fields);
-        const expBtn = document.getElementById("btn_export");
-        if (expBtn) expBtn.style.display = "inline-block";
-        statusEl.className = "";
-        statusEl.innerText = `Berhasil mengekstrak ${parsed.fields.length} pertanyaan! Silakan isi jawaban di bawah.`;
-        saveState();
+        lastLoadedHtml = src;
+        applyParsedForm(parsed, "", silent);
       } else {
         if (!silent) alert("Gagal membaca source code Google Form. Pastikan kode HTML yang di-paste lengkap dari awal sampai akhir.");
       }
@@ -521,38 +663,6 @@
       return entries;
     }
 
-    function exportCloudShellConfig() {
-      const urlInput = document.getElementById("url").value.trim();
-      const targetUrl = urlInput ? normalizeUrl(urlInput) : "";
-      if (!targetUrl) {
-        alert("Silakan ekstrak form terlebih dahulu!");
-        return;
-      }
-      const h = String(document.getElementById("h").value).padStart(2, "0");
-      const m = String(document.getElementById("m").value).padStart(2, "0");
-      const s = String(document.getElementById("s").value).padStart(2, "0");
-      const targetTime = `${h}:${m}:${s}`;
-      const entries = getEntriesToSubmit();
-
-      const configData = {
-        targetUrl: targetUrl,
-        targetTime: targetTime,
-        pageHistory: currentFormMeta.pageHistory || "0",
-        fbzx: currentFormMeta.fbzx || null,
-        fvv: currentFormMeta.fvv || "1",
-        entries: entries
-      };
-
-      const blob = new Blob([JSON.stringify(configData, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "config.json";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(a.href);
-    }
-
     let rafId = null;
     let submitted = false;
 
@@ -692,7 +802,7 @@
       const targetUrl = normalizeUrl(rawUrl);
 
       if (loadedFields.length === 0) {
-        return alert("Silakan paste source HTML form dan klik 'Ekstrak Form' terlebih dahulu!");
+        return alert("Silakan masukkan link Google Form dan klik 'Ekstrak dari Link' terlebih dahulu!");
       }
 
       if (!targetUrl.startsWith("http")) {
@@ -815,10 +925,6 @@
         initTimerWorker(tick);
         if (timerWorker) timerWorker.postMessage('start');
       }
-    }
-
-    if (typeof module !== "undefined" && module.exports) {
-      module.exports = { normalizeUrl, parseSourceData, getEntriesToSubmit };
     }
   </script>
 </body>
