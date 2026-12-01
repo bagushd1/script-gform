@@ -196,9 +196,9 @@
       if (count <= 1) {
         return { count: 1, preFireMs: 0, offsets: [0] };
       }
-      // Semua tembakan burst dipadatkan strictly di T-310ms (59.690) s/d T-200ms (59.800)
-      const startOffset = -310;
-      const endOffset = -200;
+      // Semua tembakan burst dipadatkan strictly di T-260ms (59.740) s/d T-150ms (59.850)
+      const startOffset = -260;
+      const endOffset = -150;
       const offsets = [];
       for (let i = 0; i < count; i++) {
         offsets.push(Math.round(startOffset + (i * (endOffset - startOffset)) / (count - 1)));
@@ -219,7 +219,7 @@
 
       const formatted = offsets.map(off => `<code>T${off >= 0 ? "+" : ""}${off}ms</code>`);
       preview.style.color = "#b78103";
-      preview.innerHTML = `&#9889; <strong>Burst ${count}x</strong> (<code>59.690</code> &rarr; <code>59.800</code>):<br>${formatted.join(", ")}`;
+      preview.innerHTML = `&#9889; <strong>Burst ${count}x</strong> (<code>59.740</code> &rarr; <code>59.850</code>):<br>${formatted.join(", ")}`;
     }
 
     function saveState() {
