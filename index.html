@@ -460,6 +460,44 @@
       line-height: 1.5;
     }
 
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-top: 0;
+    }
+    .label-row label {
+      margin-top: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-mini {
+      min-height: 22px;
+      padding: 1px 6px;
+      font-size: 11px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      width: auto;
+    }
+    .btn-mini:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .tooltip-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: help;
+    }
+
     .countdown-info {
       font-size: 13px;
       margin-top: 12px;
@@ -621,10 +659,13 @@
             <input id="shot_count" type="number" value="1" min="1" max="10" oninput="updateShotPreview();">
           </div>
           <div>
-            <label for="start_offset_ms">Mulai (ms)</label>
+            <div class="label-row">
+              <label for="start_offset_ms">Mulai (ms) <span class="tooltip-icon" title="Kompensasi latency jaringan: nilai negatif menembak lebih awal agar request tiba di Google tepat di detik target." tabindex="0" aria-label="Kompensasi latency jaringan">?</span></label>
+              <button type="button" id="btn_auto_ping" class="btn-mini" onclick="autoSetOffsetFromPing()" title="Hitung otomatis dari Ping terakhir">Auto (Ping)</button>
+            </div>
             <input id="start_offset_ms" type="number" value="-885" min="-1500" max="500" step="1" oninput="updateShotPreview();">
           </div>
-          <div>
+          <div id="end_offset_group">
             <label for="end_offset_ms">Akhir (ms)</label>
             <input id="end_offset_ms" type="number" value="-880" min="-1500" max="500" step="1" oninput="updateShotPreview();">
           </div>
@@ -662,6 +703,7 @@
     let serverEngineAvailable = false;
     let activeServerJobId = null;
     let serverPollTimer = null;
+    let lastPingMs = null;
 
     function getNow() {
       return Date.now() + serverTimeOffset;
@@ -724,6 +766,7 @@
               const syncLevel = data.rttMs && data.rttMs > 400 ? "warn" : "ok";
               setSyncBadge(`TrueTime (${sign}${serverTimeOffset}ms${rttInfo})`, syncLevel);
               if (data.rttMs) {
+                lastPingMs = data.rttMs;
                 setPingBadge(`Ping: ${data.rttMs} ms`, getPingLevel(data.rttMs));
               }
               return;
@@ -793,6 +836,7 @@
           if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
             const data = await res.json();
             if (data.ok && typeof data.pingMs === "number") {
+              lastPingMs = data.pingMs;
               setPingBadge(`Ping: ${data.pingMs} ms`, getPingLevel(data.pingMs));
               return;
             }
@@ -805,8 +849,10 @@
         await fetch("https://docs.google.com/generate_204", { mode: "no-cors", cache: "no-store" });
         const t1 = performance.now();
         const ms = Math.max(1, Math.round(t1 - t0));
+        lastPingMs = ms;
         setPingBadge(`Ping: ~${ms} ms`, getPingLevel(ms));
       } catch (e) {
+        lastPingMs = null;
         setPingBadge("Ping: offline", "err");
       }
     }
@@ -982,6 +1028,8 @@
 
     function updateShotPreview() {
       const { count, offsets } = getShotConfig();
+      const endGroup = document.getElementById("end_offset_group");
+      if (endGroup) endGroup.style.display = count <= 1 ? "none" : "";
       const endEl = document.getElementById("end_offset_ms");
       if (endEl) endEl.disabled = count <= 1;
       const preview = document.getElementById("shot_preview");
@@ -996,6 +1044,29 @@
 
       preview.style.color = "var(--text)";
       preview.innerHTML = `<strong>Burst ${count}x</strong>:<br>${formatted.join(", ")}`;
+    }
+
+    async function autoSetOffsetFromPing() {
+      if (lastPingMs === null) {
+        const preview = document.getElementById("shot_preview");
+        if (preview) preview.innerText = "Mengukur ping ke Google...";
+        await updatePing();
+      }
+      if (lastPingMs === null) {
+        updateShotPreview();
+        return;
+      }
+      const recommended = -Math.min(1500, Math.max(10, Math.round(lastPingMs / 2)));
+      const startEl = document.getElementById("start_offset_ms");
+      const endEl = document.getElementById("end_offset_ms");
+      if (startEl) startEl.value = recommended;
+      if (endEl) {
+        const curEnd = parseInt(endEl.value, 10);
+        if (isNaN(curEnd) || curEnd < recommended) {
+          endEl.value = Math.min(500, recommended + 50);
+        }
+      }
+      updateShotPreview();
     }
 
     async function requestWakeLock() {
