@@ -415,6 +415,12 @@
     }
     .btn-ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 
+    .quick-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
     .theme-toggle {
       display: inline-flex;
       align-items: center;
@@ -635,7 +641,11 @@
             <h2>3. Jadwal Tembak &amp; Burst</h2>
             <span id="armed_badge" class="armed-badge" style="display:none;"><span class="pulse-dot"></span>SIAP TEMBAK</span>
           </div>
-          <button type="button" class="btn-ghost" onclick="setTargetPlusMinutes(1)">+1 Menit</button>
+          <div class="quick-presets">
+            <button type="button" class="btn-ghost" onclick="setTargetNextMinute()">Menit Berikutnya</button>
+            <button type="button" class="btn-ghost" onclick="incrementTargetMinutes(1)">+1 Menit</button>
+            <button type="button" class="btn-ghost" onclick="setTargetNextHour()">Jam Bulat (:00)</button>
+          </div>
         </div>
 
         <div class="row">
@@ -816,6 +826,17 @@
       }
     }
 
+    function setTargetNextMinute() {
+      const target = new Date(getNow() + 7 * 3600 * 1000 + 60000);
+      const hEl = document.getElementById("h");
+      const mEl = document.getElementById("m");
+      const sEl = document.getElementById("s");
+      if (hEl) hEl.value = target.getUTCHours();
+      if (mEl) mEl.value = target.getUTCMinutes();
+      if (sEl) sEl.value = 0;
+      updateCountdownInfo();
+    }
+
     function setTargetPlusMinutes(mins) {
       const target = new Date(getNow() + 7 * 3600 * 1000 + mins * 60000);
       const hEl = document.getElementById("h");
@@ -825,6 +846,39 @@
       if (mEl) mEl.value = target.getUTCMinutes();
       if (sEl) sEl.value = 0;
       updateCountdownInfo();
+    }
+
+    function incrementTargetMinutes(delta) {
+      const hEl = document.getElementById("h");
+      const mEl = document.getElementById("m");
+      const sEl = document.getElementById("s");
+      const h = parseInt(hEl ? hEl.value : "", 10);
+      const m = parseInt(mEl ? mEl.value : "", 10);
+      if (isNaN(h) || isNaN(m)) {
+        setTargetNextMinute();
+        return;
+      }
+      const totalMins = (((h * 60 + m + delta) % 1440) + 1440) % 1440;
+      if (hEl) hEl.value = Math.floor(totalMins / 60);
+      if (mEl) mEl.value = totalMins % 60;
+      if (sEl) sEl.value = 0;
+      updateCountdownInfo();
+    }
+
+    function setTargetNextHour() {
+      const wibNow = new Date(getNow() + 7 * 3600 * 1000);
+      const nextHour = (wibNow.getUTCHours() + 1) % 24;
+      const hEl = document.getElementById("h");
+      const mEl = document.getElementById("m");
+      const sEl = document.getElementById("s");
+      if (hEl) hEl.value = nextHour;
+      if (mEl) mEl.value = 0;
+      if (sEl) sEl.value = 0;
+      updateCountdownInfo();
+    }
+
+    function isValidGoogleFormUrl(raw) {
+      return /^(?:https?:\/\/)?(?:docs\.google\.com\/forms\/|forms\.gle\/)\S+/i.test((raw || "").trim());
     }
 
     async function updatePing() {
@@ -998,10 +1052,21 @@
       });
 
       window.addEventListener("DOMContentLoaded", () => {
-        setTargetPlusMinutes(1);
+        setTargetNextMinute();
         updateShotPreview();
         setupStickyClockObserver();
         updateStartButtonState();
+        const linkInput = document.getElementById("form_link");
+        if (linkInput) {
+          linkInput.addEventListener("paste", () => {
+            setTimeout(() => {
+              const btnExtract = document.getElementById("btn_extract_link");
+              if (isValidGoogleFormUrl(linkInput.value) && (!btnExtract || !btnExtract.disabled)) {
+                extractFromLink();
+              }
+            }, 0);
+          });
+        }
       });
     }
 
