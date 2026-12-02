@@ -1,13 +1,3 @@
----
-title: War GForm Timer
-emoji: ⏱️
-colorFrom: teal
-colorTo: green
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # War GForm Timer
 
 Tool penjadwalan submit Google Form dengan presisi milidetik (WIB / UTC+7), dilengkapi Server Turbo Engine berbasis Python stdlib dan mode cadangan langsung dari browser.

@@ -8,7 +8,12 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#006874">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="War GForm">
   <style>
     :root {
       --md-sys-color-background: #F5FAFB;
@@ -819,7 +824,7 @@
           if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
             const data = await res.json();
             if (data.ok && typeof data.serverTimeMs === "number") {
-              serverEngineAvailable = true;
+              serverEngineAvailable = data.turboAvailable !== false;
               const localRtt = Math.round((t1 - t0) / 2);
               serverTimeOffset = (data.serverTimeMs + localRtt) - Date.now();
               const sign = serverTimeOffset >= 0 ? "+" : "";
@@ -1155,6 +1160,12 @@
           });
         }
       });
+
+      if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("sw.js").catch(() => {});
+        });
+      }
     }
 
     function getShotConfig() {
