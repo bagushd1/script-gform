@@ -98,6 +98,49 @@
       padding: 20px 16px 64px;
     }
 
+    .sticky-clock-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      transform: translateY(-100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.18s ease, opacity 0.18s ease;
+    }
+    .sticky-clock-bar.is-visible {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .sticky-clock-inner {
+      max-width: 620px;
+      margin: 0 auto;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .sticky-clock-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 16px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--clock-color);
+    }
+    .sticky-clock-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+    }
+
     .hero-banner {
       background: var(--hero-bg);
       border: 1px solid var(--hero-border);
@@ -416,11 +459,20 @@
 
     @media (prefers-reduced-motion: reduce) {
       .pulse-dot { animation: none; }
-      body, .card, .hero-banner, input, textarea, select, button { transition: none; }
+      body, .card, .hero-banner, .sticky-clock-bar, input, textarea, select, button { transition: none; }
     }
   </style>
 </head>
 <body>
+  <div id="sticky_clock_bar" class="sticky-clock-bar" aria-hidden="true">
+    <div class="sticky-clock-inner">
+      <div id="sticky_clock" class="sticky-clock-time">--:--:--</div>
+      <div class="sticky-clock-meta">
+        <span id="sticky_sync_badge" class="sync-badge">Sync...</span>
+        <span id="sticky_ping_badge" class="ping-badge">Ping: -- ms</span>
+      </div>
+    </div>
+  </div>
   <div class="app-shell">
     <header class="hero-banner">
       <div class="hero-top">
@@ -549,9 +601,22 @@
       return `${hh}:${mm}:${ss}.${String(wib.getUTCMilliseconds()).padStart(3, "0")}`;
     }
 
+    function setSyncBadgeText(text) {
+      ["sync_badge", "sticky_sync_badge"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerText = text;
+      });
+    }
+
+    function setPingBadgeText(text) {
+      ["ping_badge", "sticky_ping_badge"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerText = text;
+      });
+    }
+
     async function syncServerTime(force) {
-      const badge = document.getElementById("sync_badge");
-      if (force && badge) badge.innerText = "Syncing Google...";
+      if (force) setSyncBadgeText("Syncing Google...");
 
       // Prefer local server TrueTime sync when served over HTTP
       if (location.protocol === "http:" || location.protocol === "https:") {
@@ -565,14 +630,11 @@
               serverEngineAvailable = true;
               const localRtt = Math.round((t1 - t0) / 2);
               serverTimeOffset = (data.serverTimeMs + localRtt) - Date.now();
-              if (badge) {
-                const sign = serverTimeOffset >= 0 ? "+" : "";
-                const rttInfo = data.rttMs ? ` | RTT ${data.rttMs}ms` : "";
-                badge.innerText = `TrueTime (${sign}${serverTimeOffset}ms${rttInfo})`;
-              }
-              const pingBadge = document.getElementById("ping_badge");
-              if (pingBadge && data.rttMs) {
-                pingBadge.innerText = `Ping: ${data.rttMs} ms`;
+              const sign = serverTimeOffset >= 0 ? "+" : "";
+              const rttInfo = data.rttMs ? ` | RTT ${data.rttMs}ms` : "";
+              setSyncBadgeText(`TrueTime (${sign}${serverTimeOffset}ms${rttInfo})`);
+              if (data.rttMs) {
+                setPingBadgeText(`Ping: ${data.rttMs} ms`);
               }
               return;
             }
@@ -591,13 +653,11 @@
         if (dateHeader) {
           const serverMs = new Date(dateHeader).getTime() + 500 + Math.round((t1 - t0) / 2);
           serverTimeOffset = serverMs - Date.now();
-          if (badge) {
-            const sign = serverTimeOffset >= 0 ? "+" : "";
-            badge.innerText = `Sync (${sign}${serverTimeOffset}ms)`;
-          }
+          const sign = serverTimeOffset >= 0 ? "+" : "";
+          setSyncBadgeText(`Sync (${sign}${serverTimeOffset}ms)`);
         }
       } catch (e) {
-        if (badge) badge.innerText = "Lokal";
+        setSyncBadgeText("Lokal");
       }
     }
 
@@ -636,8 +696,6 @@
 
     async function updatePing() {
       if (timer || activeServerJobId) return;
-      const pingBadge = document.getElementById("ping_badge");
-      if (!pingBadge) return;
 
       if (location.protocol === "http:" || location.protocol === "https:") {
         try {
@@ -645,7 +703,7 @@
           if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
             const data = await res.json();
             if (data.ok && typeof data.pingMs === "number") {
-              pingBadge.innerText = `Ping: ${data.pingMs} ms`;
+              setPingBadgeText(`Ping: ${data.pingMs} ms`);
               return;
             }
           }
@@ -656,9 +714,9 @@
         const t0 = performance.now();
         await fetch("https://docs.google.com/generate_204", { mode: "no-cors", cache: "no-store" });
         const t1 = performance.now();
-        pingBadge.innerText = `Ping: ~${Math.max(1, Math.round(t1 - t0))} ms`;
+        setPingBadgeText(`Ping: ~${Math.max(1, Math.round(t1 - t0))} ms`);
       } catch (e) {
-        pingBadge.innerText = "Ping: offline";
+        setPingBadgeText("Ping: offline");
       }
     }
 
@@ -744,10 +802,41 @@
       el.innerHTML = `Akan menembak dalam <strong>${parts.join(" ")}</strong>.`;
     }
 
+    let lastClockStr = "";
+
     function updateClock() {
-      const el = document.getElementById("clock");
-      if (el) el.innerText = formatWibTime(getNow(), false);
+      const timeStr = formatWibTime(getNow(), false);
+      if (timeStr !== lastClockStr) {
+        lastClockStr = timeStr;
+        const el = document.getElementById("clock");
+        if (el) el.innerText = timeStr;
+        const stickyEl = document.getElementById("sticky_clock");
+        if (stickyEl) stickyEl.innerText = timeStr;
+      }
       updateCountdownInfo();
+    }
+
+    function setupStickyClockObserver() {
+      const hero = document.querySelector(".hero-banner");
+      const stickyBar = document.getElementById("sticky_clock_bar");
+      if (!hero || !stickyBar) return;
+
+      const setVisible = (visible) => {
+        stickyBar.classList.toggle("is-visible", visible);
+        stickyBar.setAttribute("aria-hidden", visible ? "false" : "true");
+      };
+
+      if (typeof IntersectionObserver !== "undefined") {
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach(entry => setVisible(!entry.isIntersecting));
+        }, { threshold: 0 });
+        observer.observe(hero);
+      } else {
+        window.addEventListener("scroll", () => {
+          const rect = hero.getBoundingClientRect();
+          setVisible(rect.bottom <= 0);
+        }, { passive: true });
+      }
     }
 
     if (typeof window !== "undefined") {
@@ -774,6 +863,7 @@
       window.addEventListener("DOMContentLoaded", () => {
         setTargetPlusMinutes(1);
         updateShotPreview();
+        setupStickyClockObserver();
       });
     }
 
