@@ -8,7 +8,7 @@ Tool penjadwalan submit Google Form dengan presisi milidetik (WIB / UTC+7), dile
 - **Zero Dependencies**: Server hanya memakai standard library Python 3 tanpa package tambahan.
 - **Ekstraksi Link Otomatis**: Mendukung link `docs.google.com/forms/...` maupun shortlink `forms.gle/...` lewat proxy lokal `/api/fetch-form` (dengan fallback CORS proxy publik jika dibuka tanpa `server.py`).
 - **Mode Single Shot & Burst (1-10x)**: Mendukung penjadwalan 1 sampai 10 tembakan paralel dengan rentang offset `Mulai (ms)` dan `Akhir (ms)`, serta pemisah `|` untuk variasi nama/email per tembakan.
-- **UI Utilitarian Hitam-Putih**: Tampilan monokrom kontras tinggi dengan fokus jam WIB, tombol cepat `+1 Menit`, status live real-time, dan Wake Lock + silent audio keep-alive.
+- **UI Utilitarian (Dark Mode Cozy + Light Mode)**: Tampilan matte-charcoal yang nyaman di mata dengan toggle mode terang/gelap, fokus jam WIB, tombol cepat `+1 Menit`, status live real-time, indikator ping Google, dan Wake Lock + silent audio keep-alive.
 
 ## Cara Menjalankan
 
