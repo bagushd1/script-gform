@@ -383,6 +383,14 @@
       align-items: stretch;
     }
     .row > * { flex: 1; min-width: 0; }
+    .time-row label { text-align: center; }
+    .shot-row { align-items: flex-end; }
+    .shot-row > div > label,
+    .shot-row .label-row {
+      min-height: 26px;
+      display: flex;
+      align-items: center;
+    }
 
     .input-action-row {
       display: flex;
@@ -623,6 +631,26 @@
       .input-action-row button { width: 100%; }
       .card { padding: 16px; }
       .btn-ghost { min-height: 44px; }
+      .quick-presets { width: 100%; }
+      .quick-presets .btn-ghost {
+        flex: 1 1 0;
+        text-align: center;
+        padding: 6px 8px;
+        white-space: nowrap;
+      }
+      .shot-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        align-items: end;
+      }
+      .shot-row.is-burst > div:first-child { grid-column: 1 / -1; }
+      .shot-row .label-row { gap: 4px; }
+      .shot-row .label-row label { font-size: 12px; white-space: nowrap; }
+      .btn-mini { white-space: nowrap; padding: 2px 7px; }
+      .sticky-clock-inner { padding: 8px 14px; gap: 6px; }
+      .sticky-clock-bar .sync-badge,
+      .sticky-clock-bar .ping-badge { padding: 3px 8px; font-size: 11px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -704,7 +732,7 @@
           </div>
         </div>
 
-        <div class="row">
+        <div class="row time-row">
           <div>
             <label for="h">Jam (WIB)</label>
             <input id="h" type="text" inputmode="numeric" maxlength="2" class="time-input" value="07" oninput="updateCountdownInfo()" onchange="updateCountdownInfo()">
@@ -719,7 +747,7 @@
           </div>
         </div>
 
-        <div class="row" style="margin-top: 12px;">
+        <div class="row shot-row" id="shot_row" style="margin-top: 12px;">
           <div>
             <label for="shot_count">Jumlah (1-10x)</label>
             <input id="shot_count" type="number" value="1" min="1" max="10" oninput="updateShotPreview();">
@@ -1191,6 +1219,8 @@
 
     function updateShotPreview() {
       const { count, offsets } = getShotConfig();
+      const shotRow = document.getElementById("shot_row");
+      if (shotRow) shotRow.classList.toggle("is-burst", count > 1);
       const endGroup = document.getElementById("end_offset_group");
       if (endGroup) endGroup.style.display = count <= 1 ? "none" : "";
       const endEl = document.getElementById("end_offset_ms");
