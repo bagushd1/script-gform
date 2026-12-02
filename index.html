@@ -161,8 +161,7 @@
 
     .hero-banner {
       background: var(--hero-bg);
-      border: 1px solid var(--hero-border);
-      border-top: 3px solid var(--accent);
+      border: 1px solid var(--border);
       border-radius: 10px;
       padding: 16px 18px;
       margin-bottom: 16px;
@@ -232,7 +231,7 @@
       font-weight: 600;
       color: var(--text);
       background: var(--surface-subtle);
-      border: 1px solid var(--hero-border);
+      border: 1px solid var(--border);
       padding: 2px 8px;
       border-radius: 4px;
       font-variant-numeric: tabular-nums;
@@ -341,6 +340,14 @@
       color: var(--text);
       border: 1px solid var(--input-border);
       transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .time-input {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      font-weight: 600;
+      font-size: 16px;
     }
 
     code {
@@ -651,15 +658,15 @@
         <div class="row">
           <div>
             <label for="h">Jam (WIB)</label>
-            <input id="h" type="number" value="7" min="0" max="23" oninput="updateCountdownInfo()" onchange="updateCountdownInfo()">
+            <input id="h" type="text" inputmode="numeric" maxlength="2" class="time-input" value="07" oninput="updateCountdownInfo()" onchange="updateCountdownInfo()">
           </div>
           <div>
             <label for="m">Menit</label>
-            <input id="m" type="number" value="0" min="0" max="59" oninput="updateCountdownInfo()" onchange="updateCountdownInfo()">
+            <input id="m" type="text" inputmode="numeric" maxlength="2" class="time-input" value="00" oninput="updateCountdownInfo()" onchange="updateCountdownInfo()">
           </div>
           <div>
             <label for="s">Detik</label>
-            <input id="s" type="number" value="0" min="0" max="59" oninput="updateCountdownInfo()" onchange="updateCountdownInfo()">
+            <input id="s" type="text" inputmode="numeric" maxlength="2" class="time-input" value="00" oninput="updateCountdownInfo()" onchange="updateCountdownInfo()">
           </div>
         </div>
 
@@ -826,14 +833,47 @@
       }
     }
 
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function bindTwoDigitTimeInput(id, min, max) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("input", () => {
+        el.value = el.value.replace(/\D/g, "").slice(0, 2);
+        updateCountdownInfo();
+      });
+      const formatVal = () => {
+        let num = parseInt(el.value, 10);
+        if (isNaN(num)) num = min;
+        num = Math.max(min, Math.min(max, num));
+        el.value = pad2(num);
+        updateCountdownInfo();
+      };
+      el.addEventListener("blur", formatVal);
+      el.addEventListener("change", formatVal);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          let num = parseInt(el.value, 10);
+          if (isNaN(num)) num = min;
+          const range = max - min + 1;
+          num = min + (((num - min + (e.key === "ArrowUp" ? 1 : -1)) % range + range) % range);
+          el.value = pad2(num);
+          updateCountdownInfo();
+        }
+      });
+    }
+
     function setTargetNextMinute() {
       const target = new Date(getNow() + 7 * 3600 * 1000 + 60000);
       const hEl = document.getElementById("h");
       const mEl = document.getElementById("m");
       const sEl = document.getElementById("s");
-      if (hEl) hEl.value = target.getUTCHours();
-      if (mEl) mEl.value = target.getUTCMinutes();
-      if (sEl) sEl.value = 0;
+      if (hEl) hEl.value = pad2(target.getUTCHours());
+      if (mEl) mEl.value = pad2(target.getUTCMinutes());
+      if (sEl) sEl.value = "00";
       updateCountdownInfo();
     }
 
@@ -842,9 +882,9 @@
       const hEl = document.getElementById("h");
       const mEl = document.getElementById("m");
       const sEl = document.getElementById("s");
-      if (hEl) hEl.value = target.getUTCHours();
-      if (mEl) mEl.value = target.getUTCMinutes();
-      if (sEl) sEl.value = 0;
+      if (hEl) hEl.value = pad2(target.getUTCHours());
+      if (mEl) mEl.value = pad2(target.getUTCMinutes());
+      if (sEl) sEl.value = "00";
       updateCountdownInfo();
     }
 
@@ -859,9 +899,9 @@
         return;
       }
       const totalMins = (((h * 60 + m + delta) % 1440) + 1440) % 1440;
-      if (hEl) hEl.value = Math.floor(totalMins / 60);
-      if (mEl) mEl.value = totalMins % 60;
-      if (sEl) sEl.value = 0;
+      if (hEl) hEl.value = pad2(Math.floor(totalMins / 60));
+      if (mEl) mEl.value = pad2(totalMins % 60);
+      if (sEl) sEl.value = "00";
       updateCountdownInfo();
     }
 
@@ -871,9 +911,9 @@
       const hEl = document.getElementById("h");
       const mEl = document.getElementById("m");
       const sEl = document.getElementById("s");
-      if (hEl) hEl.value = nextHour;
-      if (mEl) mEl.value = 0;
-      if (sEl) sEl.value = 0;
+      if (hEl) hEl.value = pad2(nextHour);
+      if (mEl) mEl.value = "00";
+      if (sEl) sEl.value = "00";
       updateCountdownInfo();
     }
 
@@ -1052,6 +1092,9 @@
       });
 
       window.addEventListener("DOMContentLoaded", () => {
+        bindTwoDigitTimeInput("h", 0, 23);
+        bindTwoDigitTimeInput("m", 0, 59);
+        bindTwoDigitTimeInput("s", 0, 59);
         setTargetNextMinute();
         updateShotPreview();
         setupStickyClockObserver();
