@@ -5,86 +5,481 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>War GForm Timer</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 480px; margin: 30px auto; padding: 20px; border: 1px solid #ccc; border-radius: 8px; }
-    label { font-weight: 600; display: block; margin-top: 14px; font-size: 14px; }
-    input, textarea, select, button { width: 100%; padding: 10px; margin-top: 5px; box-sizing: border-box; font-size: 14px; border: 1px solid #ccc; border-radius: 4px; }
-    .row { display: flex; gap: 8px; }
-    .btn-main { margin-top: 20px; background: #0b57d0; color: #fff; font-weight: bold; border: none; cursor: pointer; transition: background 0.15s; }
-    .btn-main:disabled { background: #888; cursor: not-allowed; opacity: 0.7; }
-    .btn-action { background: #1a73e8; color: #fff; border: none; cursor: pointer; font-weight: 600; padding: 10px; margin-top: 6px; }
-    .btn-action:disabled { background: #888; cursor: not-allowed; opacity: 0.7; }
-    .clock-box { text-align: center; background: #e8f0fe; border: 1px solid #c2e7ff; border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; }
-    .clock-time { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 42px; font-weight: 700; color: #0b57d0; letter-spacing: 2px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .clock-meta { margin-top: 6px; display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 12px; color: #444; }
-    #status { margin-top: 15px; font-size: 14px; padding: 12px; background: #f0f4f9; border: 1px solid #d0d7de; border-radius: 6px; font-weight: 500; transition: all 0.2s ease; }
-    #status.waiting { background: #fff8e1; border-color: #ffe082; color: #b78103; }
-    #status.sent { background: #e8f5e9; border-color: #a5d6a7; color: #1b5e20; }
-    .pulse-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #b78103; margin-right: 6px; animation: blink 0.8s infinite alternate ease-in-out; vertical-align: middle; }
-    @keyframes blink { from { opacity: 0.25; transform: scale(0.85); } to { opacity: 1; transform: scale(1.15); } }
-    #fields-container { margin-top: 14px; padding: 12px; background: #fafafa; border: 1px solid #e0e0e0; border-radius: 6px; }
-    .field-group { margin-bottom: 12px; }
+    :root {
+      --bg: #F4F6F8;
+      --surface: #FFFFFF;
+      --hero-bg: #EEF4FF;
+      --hero-border: #C2D7F8;
+      --border: #D0D7DE;
+      --input-border: #8C959F;
+      --text: #111827;
+      --muted: #4B5563;
+      --accent: #0B57D0;
+      --accent-btn: #0B57D0;
+      --accent-hover: #0842A0;
+      --accent-fg: #FFFFFF;
+      --clock-color: #0B57D0;
+      --danger: #B91C1C;
+      --danger-hover: #991B1B;
+      --danger-fg: #FFFFFF;
+      --success-bg: #ECFDF5;
+      --success-border: #A7F3D0;
+      --success-text: #065F46;
+      --warn-bg: #FFFBEB;
+      --warn-border: #FDE68A;
+      --warn-text: #92400E;
+      --error-bg: #FEF2F2;
+      --error-border: #FECACA;
+      --error-text: #991B1B;
+      --code-bg: rgba(11, 87, 208, 0.08);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --hero-bg: #1C2330;
+      --hero-border: #2F3E56;
+      --border: #30363D;
+      --input-border: #484F58;
+      --text: #F0F6FC;
+      --muted: #9CA3AF;
+      --accent: #58A6FF;
+      --accent-btn: #1F6FEB;
+      --accent-hover: #1A5FD1;
+      --accent-fg: #FFFFFF;
+      --clock-color: #79C0FF;
+      --danger: #C9322F;
+      --danger-hover: #A82825;
+      --danger-fg: #FFFFFF;
+      --success-bg: #0D2818;
+      --success-border: #1B4D32;
+      --success-text: #6EE7B7;
+      --warn-bg: #2D1F08;
+      --warn-border: #5C3D0E;
+      --warn-text: #FCD34D;
+      --error-bg: #2D0F12;
+      --error-border: #6B1F26;
+      --error-text: #FCA5A5;
+      --code-bg: rgba(88, 166, 255, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-padding-bottom: 120px; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a[href], button:not(:disabled), select:not(:disabled), label[for], input[type="checkbox"]:not(:disabled) {
+      cursor: pointer;
+    }
+    :disabled { cursor: not-allowed; opacity: 0.65; }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      max-width: 620px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+    }
+
+    .hero-banner {
+      background: var(--hero-bg);
+      border: 1px solid var(--hero-border);
+      border-top: 3px solid var(--accent);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .hero-subtitle {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .clock-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: clamp(2.25rem, 8vw, 3.25rem);
+      font-weight: 700;
+      color: var(--clock-color);
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      margin: 14px 0 10px;
+    }
+
+    .clock-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .sync-badge {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--success-text);
+      background: var(--success-bg);
+      border: 1px solid var(--success-border);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .engine-badge {
+      margin-top: 8px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    label {
+      font-weight: 600;
+      display: block;
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--text);
+    }
+    label:first-child { margin-top: 0; }
+
+    input, textarea, select, button {
+      font-family: inherit;
+      font-size: 14px;
+      border-radius: 6px;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      margin-top: 5px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--input-border);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      background: var(--code-bg);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .row > * { flex: 1; min-width: 0; }
+
+    .input-action-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+      align-items: stretch;
+    }
+    .input-action-row input {
+      margin-top: 0;
+      flex: 1;
+      min-width: 0;
+    }
+    .input-action-row button {
+      margin-top: 0;
+      width: auto;
+      white-space: nowrap;
+    }
+
+    button {
+      min-height: 44px;
+      padding: 10px 14px;
+      border: 1px solid transparent;
+      font-weight: 600;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-main {
+      background: var(--accent-btn);
+      color: var(--accent-fg);
+      width: 100%;
+    }
+    .btn-main:hover:not(:disabled) { background: var(--accent-hover); }
+
+    .btn-action {
+      background: var(--accent-btn);
+      color: var(--accent-fg);
+    }
+    .btn-action:hover:not(:disabled) { background: var(--accent-hover); }
+
+    .btn-danger {
+      background: var(--danger);
+      color: var(--danger-fg);
+    }
+    .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      min-height: 36px;
+      padding: 6px 10px;
+      font-size: 12px;
+      width: auto;
+    }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+
+    .btn-link {
+      background: transparent;
+      color: var(--accent);
+      border: none;
+      min-height: 28px;
+      padding: 2px 6px;
+      font-size: 12px;
+      width: auto;
+      text-decoration: underline;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .empty-state {
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: var(--muted);
+      background: var(--surface);
+      text-align: center;
+    }
+
+    .field-group { margin-bottom: 14px; }
     .field-group:last-child { margin-bottom: 0; }
-    .field-group label { margin-top: 0; font-size: 13px; color: #222; }
-    .hint { font-size: 12px; color: #666; margin-top: 2px; }
+    .field-group label { margin-top: 0; font-size: 13px; }
+
+    .shot-preview {
+      font-size: 12px;
+      color: var(--success-text);
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+
+    #status {
+      margin-top: 14px;
+      font-size: 13px;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-weight: 500;
+      word-break: break-word;
+    }
+    #status.waiting {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+    #status.sent {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: var(--success-text);
+    }
+    #status.error {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .pulse-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      margin-right: 6px;
+      animation: blink 0.8s infinite alternate ease-in-out;
+      vertical-align: middle;
+    }
+    @keyframes blink {
+      from { opacity: 0.25; transform: scale(0.85); }
+      to { opacity: 1; transform: scale(1.15); }
+    }
+
+    footer {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 520px) {
+      .input-action-row { flex-direction: column; }
+      .input-action-row button { width: 100%; }
+      .card { padding: 14px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-dot { animation: none; }
+      button { transition: none; }
+    }
   </style>
 </head>
 <body>
-  <h2 style="margin: 0 0 12px 0; text-align: center;">War GForm Timer</h2>
-  <div class="clock-box">
-    <div id="clock" class="clock-time">--:--:--</div>
-    <div class="clock-meta">
-      <span>Google WIB</span>
-      <span id="sync_badge" style="font-size: 11px; color: #137333; background: #e6f4ea; padding: 2px 6px; border-radius: 4px; font-weight: 600;">Sync...</span>
-      <a href="#" onclick="event.preventDefault(); syncServerTime(true);" style="font-size: 11px; color: #0b57d0; text-decoration: none; font-weight: 600;">Sync Ulang</a>
-    </div>
-    <div id="engine_badge" style="margin-top: 6px; font-size: 11px; color: #555;">Mendeteksi engine...</div>
-  </div>
+  <div class="app-shell">
+    <header class="hero-banner">
+      <div class="hero-top">
+        <div>
+          <h1 class="hero-title">War GForm Timer</h1>
+          <p class="hero-subtitle">Presisi Google TrueTime WIB</p>
+        </div>
+        <button type="button" id="btn_theme" class="btn-ghost" onclick="toggleTheme()" aria-pressed="false">Mode Gelap</button>
+      </div>
+      <div id="clock" class="clock-time">--:--:--</div>
+      <div class="clock-meta">
+        <span>Google WIB</span>
+        <span id="sync_badge" class="sync-badge">Sync...</span>
+        <button type="button" class="btn-link" onclick="syncServerTime(true)">Sync Ulang</button>
+      </div>
+      <div id="engine_badge" class="engine-badge">Mendeteksi engine...</div>
+    </header>
 
-  <label for="form_link">1. Masukkan Link Google Form:</label>
-  <div class="hint">Mendukung link <code>docs.google.com/forms/...</code> maupun shortlink <code>forms.gle/...</code></div>
-  <input id="form_link" type="url" placeholder="https://docs.google.com/forms/d/e/.../viewform atau https://forms.gle/..." onkeydown="if(event.key==='Enter'){event.preventDefault();extractFromLink();}">
-  <button type="button" id="btn_extract_link" class="btn-action" onclick="extractFromLink()">Ekstrak dari Link</button>
+    <main>
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Sumber Google Form</h2>
+        </div>
+        <label for="form_link">Link Google Form</label>
+        <div class="hint">Mendukung <code>docs.google.com/forms/...</code> maupun shortlink <code>forms.gle/...</code></div>
+        <div class="input-action-row">
+          <input id="form_link" type="url" placeholder="https://docs.google.com/forms/d/e/.../viewform" onkeydown="if(event.key==='Enter'){event.preventDefault();extractFromLink();}">
+          <button type="button" id="btn_extract_link" class="btn-action" onclick="extractFromLink()">Ekstrak Link</button>
+        </div>
 
-  <label for="url">URL Target Google Form:</label>
-  <input id="url" placeholder="Otomatis terisi setelah ekstrak link">
+        <label for="url">URL Target Submit</label>
+        <input id="url" placeholder="Otomatis terisi setelah ekstrak link">
+      </section>
 
-  <div id="fields-container" style="display:none;">
-    <div style="font-weight: 600; font-size: 14px; margin-bottom: 4px; color: #0b57d0;">2. Isi Jawaban Form:</div>
-    <div class="hint" style="margin-bottom: 10px;">Tip: Untuk beda nama/email saat Burst, pisahkan pakai <code>|</code> (contoh: <code>Budi | Andi | Citra</code> &rarr; ditembak bergantian).</div>
-    <div id="dynamic-fields"></div>
-  </div>
+      <div id="fields-empty" class="empty-state">
+        Belum ada form dimuat. Masukkan link Google Form di atas lalu klik <strong>Ekstrak Link</strong>.
+      </div>
 
-  <label>3. Waktu Tembak (Jam : Menit : Detik):</label>
-  <div class="row">
-    <input id="h" type="number" value="7" min="0" max="23" title="Jam">
-    <input id="m" type="number" value="0" min="0" max="59" title="Menit">
-    <input id="s" type="number" value="0" min="0" max="59" title="Detik">
-  </div>
+      <section class="card" id="fields-container" style="display:none;">
+        <div class="card-header">
+          <h2>2. Jawaban Form</h2>
+        </div>
+        <div class="hint" style="margin-bottom: 12px;">Tip: Untuk beda nama/email saat Burst, pisahkan pakai <code>|</code> (contoh: <code>Budi | Andi | Citra</code>).</div>
+        <div id="dynamic-fields"></div>
+      </section>
 
-  <label>4. Pengaturan Tembak (Burst / Pre-Fire):</label>
-  <div class="row" style="margin-top: 4px;">
-    <div style="flex: 1;">
-      <div class="hint">Jumlah (1-10x)</div>
-      <input id="shot_count" type="number" value="1" min="1" max="10" oninput="updateShotPreview(); saveState();">
-    </div>
-    <div style="flex: 1;">
-      <div class="hint">Mulai (ms)</div>
-      <input id="start_offset_ms" type="number" value="-885" min="-1500" max="500" step="1" oninput="updateShotPreview(); saveState();">
-    </div>
-    <div style="flex: 1;">
-      <div class="hint">Akhir (ms)</div>
-      <input id="end_offset_ms" type="number" value="-880" min="-1500" max="500" step="1" oninput="updateShotPreview(); saveState();">
-    </div>
-  </div>
-  <div id="shot_preview" style="font-size: 12px; color: #137333; margin-top: 6px; line-height: 1.4;">
-    &#128274; <strong>Single Shot</strong>: Tembak 1x tepat di <code>T+0ms</code>
-  </div>
+      <section class="card">
+        <div class="card-header">
+          <h2>3. Jadwal Tembak &amp; Burst</h2>
+          <button type="button" class="btn-ghost" onclick="setTargetPlusMinutes(1)">+1 Menit</button>
+        </div>
 
-  <div class="row" style="margin-top: 16px;">
-    <button id="btn" class="btn-main" style="margin-top: 0;" onclick="startWar()">Pasang Timer</button>
-    <button id="btn_cancel" class="btn-action" style="margin-top: 0; background: #c5221f; display: none;" onclick="cancelTimer()">Batal</button>
+        <div class="row">
+          <div>
+            <label for="h">Jam (WIB)</label>
+            <input id="h" type="number" value="7" min="0" max="23">
+          </div>
+          <div>
+            <label for="m">Menit</label>
+            <input id="m" type="number" value="0" min="0" max="59">
+          </div>
+          <div>
+            <label for="s">Detik</label>
+            <input id="s" type="number" value="0" min="0" max="59">
+          </div>
+        </div>
+
+        <div class="row" style="margin-top: 12px;">
+          <div>
+            <label for="shot_count">Jumlah (1-10x)</label>
+            <input id="shot_count" type="number" value="1" min="1" max="10" oninput="updateShotPreview(); saveState();">
+          </div>
+          <div>
+            <label for="start_offset_ms">Mulai (ms)</label>
+            <input id="start_offset_ms" type="number" value="-885" min="-1500" max="500" step="1" oninput="updateShotPreview(); saveState();">
+          </div>
+          <div>
+            <label for="end_offset_ms">Akhir (ms)</label>
+            <input id="end_offset_ms" type="number" value="-880" min="-1500" max="500" step="1" oninput="updateShotPreview(); saveState();">
+          </div>
+        </div>
+
+        <div id="shot_preview" class="shot-preview">
+          <strong>Single Shot</strong>: Tembak 1x tepat di <code>T+0ms</code>
+        </div>
+
+        <div class="row" style="margin-top: 16px;">
+          <button type="button" id="btn" class="btn-main" onclick="startWar()">Pasang Timer</button>
+          <button type="button" id="btn_cancel" class="btn-danger" style="display: none;" onclick="cancelTimer()">Batal</button>
+        </div>
+
+        <div id="status" role="status" aria-live="polite">Status: Silakan masukkan link Google Form untuk mulai.</div>
+      </section>
+    </main>
+
+    <footer>
+      Jalankan <code>python3 server.py</code> untuk mode Turbo Multi-Socket TLS.
+    </footer>
   </div>
-  <div id="status">Status: Silakan masukkan link Google Form untuk mulai.</div>
 
   <!-- Audio hening untuk mencegah browser HP menidurkan proses saat di-minimize -->
   <audio id="keep_alive_audio" loop playsinline style="display:none;" src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"></audio>
@@ -140,8 +535,8 @@
                 badge.innerText = `TrueTime (${sign}${serverTimeOffset}ms${rttInfo})`;
               }
               if (engBadge) {
-                engBadge.style.color = "#0b57d0";
-                engBadge.innerHTML = `&#9889; <strong>Server Turbo Engine</strong> (Multi-Socket TLS + TCP_NODELAY + Spin-Lock)`;
+                engBadge.style.color = "var(--accent)";
+                engBadge.innerHTML = `<strong>Server Turbo Engine</strong> (Multi-Socket TLS + TCP_NODELAY + Spin-Lock)`;
               }
               return;
             }
@@ -151,7 +546,7 @@
 
       serverEngineAvailable = false;
       if (engBadge) {
-        engBadge.style.color = "#666";
+        engBadge.style.color = "var(--muted)";
         engBadge.innerText = "Browser Engine (Jalankan python3 server.py untuk Turbo Multi-Socket)";
       }
 
@@ -196,12 +591,48 @@
       }
     }
 
+    function applyTheme(theme) {
+      const resolved = theme === "dark" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", resolved);
+      const btn = document.getElementById("btn_theme");
+      if (btn) {
+        btn.setAttribute("aria-pressed", resolved === "dark" ? "true" : "false");
+        btn.innerText = resolved === "dark" ? "Mode Terang" : "Mode Gelap";
+      }
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      const next = current === "dark" ? "light" : "dark";
+      applyTheme(next);
+      try {
+        if (typeof localStorage !== "undefined") localStorage.setItem("war_gform_theme", next);
+      } catch (e) {}
+    }
+
+    function setTargetPlusMinutes(mins) {
+      const target = new Date(getNow() + 7 * 3600 * 1000 + mins * 60000);
+      const hEl = document.getElementById("h");
+      const mEl = document.getElementById("m");
+      const sEl = document.getElementById("s");
+      if (hEl) hEl.value = target.getUTCHours();
+      if (mEl) mEl.value = target.getUTCMinutes();
+      if (sEl) sEl.value = 0;
+    }
+
     function updateClock() {
       const el = document.getElementById("clock");
       if (el) el.innerText = formatWibTime(getNow(), false);
     }
 
     if (typeof window !== "undefined") {
+      try {
+        const savedTheme = typeof localStorage !== "undefined" ? localStorage.getItem("war_gform_theme") : null;
+        const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        applyTheme(savedTheme || (prefersDark ? "dark" : "light"));
+      } catch (e) {
+        applyTheme("light");
+      }
       updateClock();
       setInterval(updateClock, 100);
       syncServerTime();
@@ -260,13 +691,13 @@
 
       const formatted = offsets.map(off => `<code>T${off >= 0 ? "+" : ""}${off}ms</code>`);
       if (count === 1) {
-        preview.style.color = "#137333";
-        preview.innerHTML = `&#128274; <strong>Single Shot</strong>: Tembak 1x di ${formatted[0]}`;
+        preview.style.color = "var(--success-text)";
+        preview.innerHTML = `<strong>Single Shot</strong>: Tembak 1x di ${formatted[0]}`;
         return;
       }
 
-      preview.style.color = "#b78103";
-      preview.innerHTML = `&#9889; <strong>Burst ${count}x</strong>:<br>${formatted.join(", ")}`;
+      preview.style.color = "var(--warn-text)";
+      preview.innerHTML = `<strong>Burst ${count}x</strong>:<br>${formatted.join(", ")}`;
     }
 
     function saveState() {
@@ -560,12 +991,12 @@
           lastLoadedHtml = html;
           applyParsedForm(parsed, finalUrl, false);
         } else {
-          statusEl.className = "";
+          statusEl.className = "error";
           statusEl.innerText = "Gagal menemukan pertanyaan di link tersebut (mungkin form sudah ditutup atau butuh login).";
           alert("Form berhasil diakses, tetapi pertanyaan tidak ditemukan. Pastikan form publik dan masih dibuka.");
         }
       } catch (err) {
-        statusEl.className = "";
+        statusEl.className = "error";
         statusEl.innerText = `Gagal ekstrak: ${err.message}`;
         alert(err.message);
       } finally {
@@ -584,6 +1015,8 @@
 
     function renderDynamicFields(fields) {
       loadedFields = fields;
+      const emptyEl = document.getElementById("fields-empty");
+      if (emptyEl) emptyEl.style.display = "none";
       const container = document.getElementById("fields-container");
       const listEl = document.getElementById("dynamic-fields");
       listEl.innerHTML = "";
@@ -670,9 +1103,9 @@
         } else if (f.type === "file") {
           const notice = document.createElement("div");
           notice.style.fontSize = "12px";
-          notice.style.color = "#c5221f";
+          notice.style.color = "var(--error-text)";
           notice.style.marginTop = "4px";
-          notice.innerText = "⚠️ Soal upload file memerlukan sesi Google Drive & tidak bisa diotomasi via POST.";
+          notice.innerText = "Soal upload file memerlukan sesi Google Drive & tidak bisa diotomasi via POST.";
           group.appendChild(notice);
         } else {
           const input = document.createElement("input");
@@ -1048,7 +1481,7 @@
           })
           .catch(err => {
             cancelTimer();
-            statusEl.className = "";
+            statusEl.className = "error";
             statusEl.innerText = `Gagal Turbo Engine: ${err.message}`;
             alert(`Gagal menjadwalkan Turbo Engine: ${err.message}`);
           });
