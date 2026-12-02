@@ -6,85 +6,69 @@
   <title>War GForm Timer</title>
   <style>
     :root {
-      --bg: #F5F5F5;
-      --surface: #FFFFFF;
-      --surface-subtle: #FFFFFF;
-      --hero-bg: #FFFFFF;
-      --hero-border: #111111;
-      --border: #D4D4D4;
-      --input-border: #737373;
-      --text: #111111;
-      --muted: #525252;
-      --accent: #000000;
-      --accent-btn: #000000;
-      --accent-hover: #262626;
-      --accent-fg: #FFFFFF;
-      --clock-color: #000000;
-      --danger: #FFFFFF;
-      --danger-hover: #F5F5F5;
-      --danger-border: #000000;
-      --danger-fg: #000000;
-      --success-bg: #111111;
-      --success-border: #111111;
-      --success-text: #FFFFFF;
-      --warn-bg: #F5F5F5;
-      --warn-border: #111111;
-      --warn-text: #111111;
-      --error-bg: #FFFFFF;
-      --error-border: #000000;
-      --error-text: #000000;
-      --code-bg: #EFEFEF;
-      --card-shadow: none;
-      --sem-ok: #16A34A;
-      --sem-warn: #D97706;
-      --sem-err: #DC2626;
-      --armed-bg: #DC2626;
-      --armed-hover: #B91C1C;
-      --armed-fg: #FFFFFF;
-      --armed-border: #DC2626;
-      --armed-badge-bg: #FEE2E2;
-      --armed-badge-text: #991B1B;
+      --md-sys-color-background: #F5FAFB;
+      --md-sys-color-surface: #FFFFFF;
+      --md-sys-color-surface-container-low: #EFF5F6;
+      --md-sys-color-surface-container: #E9EFF0;
+      --md-sys-color-surface-container-high: #E3E9EA;
+      --md-sys-color-on-surface: #171D1E;
+      --md-sys-color-on-surface-variant: #3F484A;
+      --md-sys-color-primary: #006874;
+      --md-sys-color-primary-hover: #005560;
+      --md-sys-color-on-primary: #FFFFFF;
+      --md-sys-color-primary-container: #9EEFFD;
+      --md-sys-color-on-primary-container: #001F24;
+      --md-sys-color-secondary-container: #CDE7EC;
+      --md-sys-color-on-secondary-container: #051F23;
+      --md-sys-color-outline: #656F70;
+      --md-sys-color-outline-variant: #BFC8CA;
+      --md-sys-color-error: #BA1A1A;
+      --md-sys-color-error-hover: #9E1414;
+      --md-sys-color-on-error: #FFFFFF;
+      --md-sys-color-error-container: #FFDAD6;
+      --md-sys-color-on-error-container: #410002;
+      --sem-ok: #146C2E;
+      --sem-warn: #8A5300;
+      --sem-err: #BA1A1A;
+      --status-sent-bg: #D7F5DF;
+      --status-sent-border: #146C2E;
+      --status-sent-text: #0A3818;
+      --status-warn-bg: #FEF3C7;
+      --status-warn-border: #8A5300;
+      --status-warn-text: #4A2B00;
     }
 
     [data-theme="dark"] {
-      --bg: #111214;
-      --surface: #181A1F;
-      --surface-subtle: #20232A;
-      --hero-bg: #181A1F;
-      --hero-border: #2E323C;
-      --border: #282B33;
-      --input-border: #3B404C;
-      --text: #ECEEF2;
-      --muted: #9BA1AE;
-      --accent: #E2E6EE;
-      --accent-btn: #ECEEF2;
-      --accent-hover: #D5D9E2;
-      --accent-fg: #111214;
-      --clock-color: #F4F6FA;
-      --danger: #2A1B1D;
-      --danger-hover: #382225;
-      --danger-border: #5C3236;
-      --danger-fg: #F5B5BA;
-      --success-bg: #14261E;
-      --success-border: #234736;
-      --success-text: #86E0B3;
-      --warn-bg: #262014;
-      --warn-border: #4A3D21;
-      --warn-text: #F0CA7A;
-      --error-bg: #2A191B;
-      --error-border: #5C2E33;
-      --error-text: #F5A8AE;
-      --code-bg: #242832;
-      --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
-      --sem-ok: #22C55E;
-      --sem-warn: #F59E0B;
-      --sem-err: #EF4444;
-      --armed-bg: #DC2626;
-      --armed-hover: #B91C1C;
-      --armed-fg: #FFFFFF;
-      --armed-border: #EF4444;
-      --armed-badge-bg: #3B1518;
-      --armed-badge-text: #FCA5A5;
+      --md-sys-color-background: #0E1415;
+      --md-sys-color-surface: #121819;
+      --md-sys-color-surface-container-low: #171D1E;
+      --md-sys-color-surface-container: #1B2122;
+      --md-sys-color-surface-container-high: #252B2C;
+      --md-sys-color-on-surface: #DEE3E5;
+      --md-sys-color-on-surface-variant: #BFC8CA;
+      --md-sys-color-primary: #82D3E0;
+      --md-sys-color-primary-hover: #9BE0EB;
+      --md-sys-color-on-primary: #00363D;
+      --md-sys-color-primary-container: #004F58;
+      --md-sys-color-on-primary-container: #9EEFFD;
+      --md-sys-color-secondary-container: #334B4F;
+      --md-sys-color-on-secondary-container: #CDE7EC;
+      --md-sys-color-outline: #899294;
+      --md-sys-color-outline-variant: #3F484A;
+      --md-sys-color-error: #C62828;
+      --md-sys-color-error-hover: #D93838;
+      --md-sys-color-on-error: #FFFFFF;
+      --md-sys-color-error-container: #5C1111;
+      --md-sys-color-on-error-container: #FFDAD6;
+      --sem-ok: #6DD58C;
+      --sem-warn: #F5B841;
+      --sem-err: #FFB4AB;
+      --status-sent-bg: #122E1C;
+      --status-sent-border: #6DD58C;
+      --status-sent-text: #C4F5D3;
+      --status-warn-bg: #2E2208;
+      --status-warn-border: #F5B841;
+      --status-warn-text: #FDE6B0;
     }
 
     * { box-sizing: border-box; }
@@ -92,28 +76,28 @@
 
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--md-sys-color-background);
+      color: var(--md-sys-color-on-surface);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
-      transition: background-color 0.15s ease, color 0.15s ease;
+      transition: background-color 0.18s ease, color 0.18s ease;
     }
 
     a[href], button:not(:disabled), select:not(:disabled), label[for], input[type="checkbox"]:not(:disabled) {
       cursor: pointer;
     }
-    :disabled { cursor: not-allowed; opacity: 0.65; }
+    :disabled { cursor: not-allowed; opacity: 0.48; }
 
     :focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--md-sys-color-primary);
       outline-offset: 2px;
     }
 
     .app-shell {
-      max-width: 620px;
+      max-width: 640px;
       margin: 0 auto;
-      padding: 20px 16px 64px;
+      padding: 24px 16px 64px;
     }
 
     .sticky-clock-bar {
@@ -122,9 +106,9 @@
       left: 0;
       right: 0;
       z-index: 100;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      background: var(--md-sys-color-surface-container);
+      border-bottom: 1px solid var(--md-sys-color-outline-variant);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
       transform: translateY(-100%);
       opacity: 0;
       pointer-events: none;
@@ -136,9 +120,9 @@
       pointer-events: auto;
     }
     .sticky-clock-inner {
-      max-width: 620px;
+      max-width: 640px;
       margin: 0 auto;
-      padding: 8px 16px;
+      padding: 10px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -150,7 +134,7 @@
       font-size: 16px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-      color: var(--clock-color);
+      color: var(--md-sys-color-on-surface);
     }
     .sticky-clock-meta {
       display: flex;
@@ -160,13 +144,12 @@
     }
 
     .hero-banner {
-      background: var(--hero-bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px 18px;
+      background: var(--md-sys-color-surface-container-high);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 16px;
+      padding: 20px;
       margin-bottom: 16px;
-      box-shadow: var(--card-shadow);
-      transition: background-color 0.15s ease, border-color 0.15s ease;
+      transition: background-color 0.18s ease, border-color 0.18s ease;
     }
 
     .hero-top {
@@ -178,27 +161,28 @@
 
     .hero-title {
       margin: 0;
-      font-size: 20px;
+      font-size: 22px;
       font-weight: 700;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
+      color: var(--md-sys-color-on-surface);
     }
 
     .hero-subtitle {
       margin: 2px 0 0;
       font-size: 13px;
-      color: var(--muted);
+      color: var(--md-sys-color-on-surface-variant);
     }
 
     .clock-time {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: clamp(2.25rem, 8vw, 3.25rem);
+      font-size: clamp(2.35rem, 8vw, 3.35rem);
       font-weight: 700;
-      color: var(--clock-color);
+      color: var(--md-sys-color-on-surface);
       letter-spacing: 0.04em;
       line-height: 1.1;
       font-variant-numeric: tabular-nums;
       text-align: center;
-      margin: 14px 0 10px;
+      margin: 16px 0 12px;
     }
 
     .clock-meta {
@@ -208,33 +192,24 @@
       align-items: center;
       gap: 8px;
       font-size: 12px;
-      color: var(--muted);
+      color: var(--md-sys-color-on-surface-variant);
     }
 
-    .sync-badge {
-      display: inline-flex;
-      align-items: center;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text);
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      padding: 2px 8px;
-      border-radius: 4px;
-    }
-
+    .sync-badge,
     .ping-badge {
       display: inline-flex;
       align-items: center;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 11px;
       font-weight: 600;
-      color: var(--text);
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      padding: 2px 8px;
-      border-radius: 4px;
+      color: var(--md-sys-color-on-surface);
+      background: var(--md-sys-color-surface);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      padding: 4px 10px;
+      border-radius: 8px;
       font-variant-numeric: tabular-nums;
+    }
+    .ping-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
     .status-dot {
@@ -242,41 +217,45 @@
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      margin-right: 5px;
+      margin-right: 6px;
       vertical-align: middle;
       flex-shrink: 0;
     }
     .dot-ok { background: var(--sem-ok); }
     .dot-warn { background: var(--sem-warn); }
     .dot-err { background: var(--sem-err); }
-    .dot-neutral { background: var(--muted); }
+    .dot-neutral { background: var(--md-sys-color-on-surface-variant); }
 
     main {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 16px;
     }
 
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px 18px;
-      box-shadow: var(--card-shadow);
-      transition: background-color 0.15s ease, border-color 0.15s ease;
+      background: var(--md-sys-color-surface-container-low);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 16px;
+      padding: 20px;
+      transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
 
     .card-muted {
+      background: var(--md-sys-color-surface);
       border-style: dashed;
-      opacity: 0.85;
+      border-color: var(--md-sys-color-outline);
     }
     .card-muted h2 {
-      color: var(--muted);
+      color: var(--md-sys-color-on-surface-variant);
+    }
+    .card-muted .step-num {
+      background: var(--md-sys-color-surface-container-high);
+      color: var(--md-sys-color-on-surface-variant);
     }
 
     .card.is-armed {
-      border-color: var(--armed-border);
-      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2);
+      border-color: var(--md-sys-color-error);
+      box-shadow: 0 0 0 2px var(--md-sys-color-error-container);
     }
 
     .armed-badge {
@@ -286,34 +265,44 @@
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.03em;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: var(--armed-badge-bg);
-      color: var(--armed-badge-text);
-      border: 1px solid var(--armed-border);
+      padding: 3px 10px;
+      border-radius: 8px;
+      background: var(--md-sys-color-error-container);
+      color: var(--md-sys-color-on-error-container);
+      border: 1px solid var(--md-sys-color-error);
     }
-
-    .btn-armed {
-      background: var(--armed-bg);
-      color: var(--armed-fg);
-      border-color: var(--armed-bg);
-      width: 100%;
-    }
-    .btn-armed:hover:not(:disabled) { background: var(--armed-hover); }
 
     .card-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
     }
 
     .card h2 {
       margin: 0;
-      font-size: 15px;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--md-sys-color-on-surface);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      font-size: 12px;
       font-weight: 700;
-      color: var(--text);
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+      flex-shrink: 0;
     }
 
     label {
@@ -321,53 +310,59 @@
       display: block;
       margin-top: 12px;
       font-size: 13px;
-      color: var(--text);
+      color: var(--md-sys-color-on-surface);
     }
     label:first-child { margin-top: 0; }
 
     input, textarea, select, button {
       font-family: inherit;
       font-size: 14px;
-      border-radius: 6px;
     }
 
     input, textarea, select {
       width: 100%;
       min-height: 44px;
       padding: 10px 12px;
-      margin-top: 5px;
-      background: var(--surface-subtle);
-      color: var(--text);
-      border: 1px solid var(--input-border);
-      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      margin-top: 6px;
+      border-radius: 8px;
+      background: var(--md-sys-color-surface);
+      color: var(--md-sys-color-on-surface);
+      border: 1px solid var(--md-sys-color-outline);
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--md-sys-color-primary);
+      box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
+      outline: none;
     }
 
     .time-input {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-variant-numeric: tabular-nums;
       text-align: center;
-      font-weight: 600;
-      font-size: 16px;
+      font-weight: 700;
+      font-size: 17px;
     }
 
     code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 12px;
-      background: var(--code-bg);
-      padding: 1px 5px;
-      border-radius: 4px;
+      background: var(--md-sys-color-surface-container-high);
+      color: var(--md-sys-color-on-surface);
+      padding: 2px 6px;
+      border-radius: 6px;
     }
 
     .row {
       display: flex;
-      gap: 8px;
+      gap: 10px;
       align-items: stretch;
     }
     .row > * { flex: 1; min-width: 0; }
 
     .input-action-row {
       display: flex;
-      gap: 8px;
+      gap: 10px;
       margin-top: 6px;
       align-items: stretch;
     }
@@ -384,43 +379,62 @@
 
     button {
       min-height: 44px;
-      padding: 10px 14px;
+      padding: 10px 18px;
       border: 1px solid transparent;
+      border-radius: 8px;
       font-weight: 600;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+    button:active:not(:disabled) { transform: scale(0.99); }
+
+    .btn-main,
+    .btn-action,
+    .btn-armed {
+      border-radius: 9999px;
+      padding: 10px 22px;
     }
 
     .btn-main {
-      background: var(--accent-btn);
-      color: var(--accent-fg);
+      background: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
       width: 100%;
     }
-    .btn-main:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn-main:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-main:hover:not(:disabled) { background: var(--md-sys-color-primary-hover); }
+    .btn-main:disabled {
+      background: var(--md-sys-color-surface-container-high);
+      color: var(--md-sys-color-on-surface-variant);
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
 
     .btn-action {
-      background: var(--accent-btn);
-      color: var(--accent-fg);
+      background: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
     }
-    .btn-action:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-action:hover:not(:disabled) { background: var(--md-sys-color-primary-hover); }
 
-    .btn-danger {
-      background: var(--danger);
-      color: var(--danger-fg);
-      border: 1.5px solid var(--danger-border);
+    .btn-armed {
+      background: var(--md-sys-color-error);
+      color: var(--md-sys-color-on-error);
+      width: 100%;
     }
-    .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+    .btn-armed:hover:not(:disabled) { background: var(--md-sys-color-error-hover); }
 
     .btn-ghost {
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-      min-height: 36px;
-      padding: 6px 10px;
+      background: var(--md-sys-color-surface);
+      color: var(--md-sys-color-on-surface);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 8px;
+      min-height: 40px;
+      padding: 6px 12px;
       font-size: 12px;
       width: auto;
     }
-    .btn-ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+      border-color: var(--md-sys-color-outline);
+    }
 
     .quick-presets {
       display: flex;
@@ -437,28 +451,34 @@
 
     .btn-link {
       background: transparent;
-      color: var(--accent);
+      color: var(--md-sys-color-primary);
       border: none;
-      min-height: 28px;
-      padding: 2px 6px;
+      border-radius: 8px;
+      min-height: 36px;
+      padding: 4px 10px;
       font-size: 12px;
+      font-weight: 600;
       width: auto;
-      text-decoration: underline;
+      text-decoration: none;
+    }
+    .btn-link:hover:not(:disabled) {
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
     }
 
     .hint {
       font-size: 12px;
-      color: var(--muted);
+      color: var(--md-sys-color-on-surface-variant);
       margin-top: 4px;
     }
 
     .empty-state {
-      border: 1px dashed var(--border);
-      border-radius: 10px;
-      padding: 14px 16px;
+      border: 1px dashed var(--md-sys-color-outline-variant);
+      border-radius: 12px;
+      padding: 16px;
       font-size: 13px;
-      color: var(--muted);
-      background: var(--surface);
+      color: var(--md-sys-color-on-surface-variant);
+      background: var(--md-sys-color-surface-container-low);
       text-align: center;
     }
 
@@ -468,8 +488,8 @@
 
     .shot-preview {
       font-size: 12px;
-      color: var(--text);
-      margin-top: 8px;
+      color: var(--md-sys-color-on-surface);
+      margin-top: 10px;
       line-height: 1.5;
     }
 
@@ -487,16 +507,20 @@
       gap: 4px;
     }
     .btn-mini {
-      min-height: 22px;
-      padding: 1px 6px;
+      min-height: 24px;
+      padding: 2px 8px;
       font-size: 11px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
+      border-radius: 8px;
+      border: 1px solid var(--md-sys-color-outline-variant);
+      background: var(--md-sys-color-surface);
+      color: var(--md-sys-color-on-surface);
       width: auto;
     }
-    .btn-mini:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn-mini:hover:not(:disabled) {
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+      border-color: var(--md-sys-color-outline);
+    }
     .tooltip-icon {
       display: inline-flex;
       align-items: center;
@@ -504,59 +528,55 @@
       width: 16px;
       height: 16px;
       border-radius: 50%;
-      border: 1px solid var(--border);
+      border: 1px solid var(--md-sys-color-outline);
       font-size: 10px;
       font-weight: 700;
-      color: var(--muted);
+      color: var(--md-sys-color-on-surface-variant);
       cursor: help;
     }
 
     .countdown-info {
       font-size: 13px;
       margin-top: 12px;
-      padding: 8px 12px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--surface-subtle);
-      color: var(--muted);
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--md-sys-color-outline-variant);
+      background: var(--md-sys-color-surface);
+      color: var(--md-sys-color-on-surface-variant);
       transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
     .countdown-info.is-past {
-      color: #B91C1C;
-      background: #FEF2F2;
-      border-color: #FCA5A5;
-    }
-    [data-theme="dark"] .countdown-info.is-past {
-      color: #FCA5A5;
-      background: #2A191B;
-      border-color: #7F1D1D;
+      color: var(--md-sys-color-on-error-container);
+      background: var(--md-sys-color-error-container);
+      border-color: var(--md-sys-color-error);
     }
 
     #status {
       margin-top: 14px;
       font-size: 13px;
       padding: 12px 14px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      background: var(--md-sys-color-surface);
+      color: var(--md-sys-color-on-surface);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 12px;
       font-weight: 500;
       word-break: break-word;
     }
     #status.waiting {
-      background: var(--warn-bg);
-      border-color: var(--warn-border);
-      border-left: 4px solid var(--warn-border);
-      color: var(--warn-text);
+      background: var(--status-warn-bg);
+      border-color: var(--status-warn-border);
+      border-left: 4px solid var(--status-warn-border);
+      color: var(--status-warn-text);
     }
     #status.sent {
-      background: var(--success-bg);
-      border-color: var(--success-border);
-      color: var(--success-text);
+      background: var(--status-sent-bg);
+      border-color: var(--status-sent-border);
+      color: var(--status-sent-text);
     }
     #status.error {
-      background: var(--error-bg);
-      border: 2px dashed var(--error-border);
-      color: var(--error-text);
+      background: var(--md-sys-color-error-container);
+      border: 1.5px solid var(--md-sys-color-error);
+      color: var(--md-sys-color-on-error-container);
     }
 
     .pulse-dot {
@@ -577,12 +597,14 @@
     @media (max-width: 520px) {
       .input-action-row { flex-direction: column; }
       .input-action-row button { width: 100%; }
-      .card { padding: 14px; }
+      .card { padding: 16px; }
+      .btn-ghost { min-height: 44px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
       .pulse-dot { animation: none; }
-      body, .card, .hero-banner, .sticky-clock-bar, input, textarea, select, button { transition: none; }
+      body, .card, .hero-banner, .sticky-clock-bar, .countdown-info, input, textarea, select, button { transition: none; }
+      button:active:not(:disabled) { transform: none; }
     }
   </style>
 </head>
@@ -617,7 +639,7 @@
     <main>
       <section class="card">
         <div class="card-header">
-          <h2>1. Sumber Google Form</h2>
+          <h2><span class="step-num" aria-hidden="true">1</span> Sumber Google Form</h2>
         </div>
         <label for="form_link">Link Google Form</label>
         <div class="hint">Mendukung <code>docs.google.com/forms/...</code> maupun shortlink <code>forms.gle/...</code></div>
@@ -631,7 +653,7 @@
 
       <section class="card card-muted" id="fields-container">
         <div class="card-header">
-          <h2>2. Isi Data Form</h2>
+          <h2><span class="step-num" aria-hidden="true">2</span> Isi Data Form</h2>
         </div>
         <div id="fields-empty" class="empty-state">
           Belum ada form dimuat. Masukkan link Google Form di atas lalu klik <strong>Ekstrak Link</strong>.
@@ -645,7 +667,7 @@
       <section class="card" id="schedule-card">
         <div class="card-header">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <h2>3. Jadwal Tembak &amp; Burst</h2>
+            <h2><span class="step-num" aria-hidden="true">3</span> Jadwal Tembak &amp; Burst</h2>
             <span id="armed_badge" class="armed-badge" style="display:none;"><span class="pulse-dot"></span>SIAP TEMBAK</span>
           </div>
           <div class="quick-presets">
@@ -1012,7 +1034,7 @@
         if (lastCountdownKey !== key) {
           lastCountdownKey = key;
           el.classList.add("is-past");
-          el.innerText = "\u26A0 Waktu target sudah lewat hari ini (jika dipasang, akan dijadwalkan untuk besok).";
+          el.innerText = "Peringatan: Waktu target sudah lewat hari ini (jika dipasang, akan dijadwalkan untuk besok).";
         }
         return;
       }
@@ -1145,12 +1167,12 @@
 
       const formatted = offsets.map(off => `<code>T${off >= 0 ? "+" : ""}${off}ms</code>`);
       if (count === 1) {
-        preview.style.color = "var(--text)";
+        preview.style.color = "var(--md-sys-color-on-surface)";
         preview.innerHTML = `<strong>Single Shot</strong>: Tembak 1x di ${formatted[0]}`;
         return;
       }
 
-      preview.style.color = "var(--text)";
+      preview.style.color = "var(--md-sys-color-on-surface)";
       preview.innerHTML = `<strong>Burst ${count}x</strong>:<br>${formatted.join(", ")}`;
     }
 
@@ -1518,7 +1540,7 @@
         } else if (f.type === "file") {
           const notice = document.createElement("div");
           notice.style.fontSize = "12px";
-          notice.style.color = "var(--error-text)";
+          notice.style.color = "var(--md-sys-color-error)";
           notice.style.marginTop = "4px";
           notice.innerText = "Soal upload file memerlukan sesi Google Drive & tidak bisa diotomasi via POST.";
           group.appendChild(notice);
@@ -1908,11 +1930,11 @@
                   statusEl.className = "sent";
                   const lines = (st.results || []).map(r => {
                     const tag = r.label ? `[${r.label}] ` : "";
-                    const icon = r.ok ? "&#10004;" : "&#10060;";
+                    const icon = r.ok ? "[OK]" : "[GAGAL]";
                     const gTime = r.googleTimeWib ? ` | Google: <strong>${r.googleTimeWib}</strong>` : "";
                     return `${icon} #${r.index} ${tag}<code>T${r.offsetMs >= 0 ? "+" : ""}${r.offsetMs}ms</code> &rarr; ${r.sentWib} | HTTP ${r.status} (${r.latencyMs}ms)${gTime}`;
                   });
-                  statusEl.innerHTML = `<strong>&#9889; Turbo Selesai: ${okCount}/${st.totalShots} HTTP 200 OK!</strong><div style="margin-top:6px;font-size:11px;font-family:monospace;line-height:1.5;">${lines.join("<br>")}</div>`;
+                  statusEl.innerHTML = `<strong>Turbo Selesai: ${okCount}/${st.totalShots} HTTP 200 OK</strong><div style="margin-top:6px;font-size:11px;font-family:monospace;line-height:1.5;">${lines.join("<br>")}</div>`;
                 } else if (st.state === "cancelled") {
                   activeServerJobId = null;
                   cancelTimer();
@@ -1953,9 +1975,9 @@
         const renderSentStatus = () => {
           statusEl.className = "sent";
           if (shotCount === 1) {
-            statusEl.innerHTML = `&#10004; <strong>Terkirim (1x tembak)!</strong> Ditembak pukul <strong>${shotTimes[0]}</strong> (Target: ${targetTimeStr}).`;
+            statusEl.innerHTML = `[OK] <strong>Terkirim (1x tembak)</strong> Ditembak pukul <strong>${shotTimes[0]}</strong> (Target: ${targetTimeStr}).`;
           } else {
-            statusEl.innerHTML = `&#10004; <strong>Terkirim ${shotTimes.length}/${shotCount}x!</strong><br><span style="font-size:12px;font-family:monospace;">${shotTimes.join(" &bull; ")}</span><br><span style="font-size:12px;">Target: ${targetTimeStr}</span>`;
+            statusEl.innerHTML = `[OK] <strong>Terkirim ${shotTimes.length}/${shotCount}x</strong><br><span style="font-size:12px;font-family:monospace;">${shotTimes.join(" &bull; ")}</span><br><span style="font-size:12px;">Target: ${targetTimeStr}</span>`;
           }
         };
 
