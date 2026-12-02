@@ -4,6 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>War GForm Timer</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#006874">
   <style>
     :root {
       --md-sys-color-background: #F5FAFB;
@@ -157,6 +162,20 @@
       justify-content: space-between;
       align-items: flex-start;
       gap: 12px;
+    }
+
+    .hero-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .hero-logo {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      display: block;
+      border-radius: 10px;
     }
 
     .hero-title {
@@ -621,9 +640,12 @@
   <div class="app-shell">
     <header class="hero-banner">
       <div class="hero-top">
-        <div>
-          <h1 class="hero-title">War GForm Timer</h1>
-          <p class="hero-subtitle">Presisi Google TrueTime WIB</p>
+        <div class="hero-brand">
+          <img src="assets/icons/icon-192.png" alt="Logo War GForm Timer" width="44" height="44" class="hero-logo" fetchpriority="high">
+          <div>
+            <h1 class="hero-title">War GForm Timer</h1>
+            <p class="hero-subtitle">Presisi Google TrueTime WIB</p>
+          </div>
         </div>
         <button type="button" id="btn_theme" class="btn-ghost theme-toggle" onclick="toggleTheme()" aria-pressed="true"><span id="theme_icon" aria-hidden="true"></span><span id="theme_label">Mode Terang</span></button>
       </div>
