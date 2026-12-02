@@ -5,7 +5,7 @@ Fitur:
   1. Menyajikan index.html
   2. /api/fetch-form  : Proxy lokal bebas CORS untuk ekstrak Google Form dari link
   3. /api/time        : Google TrueTime 3-sample median edge-sync (±5ms WIB)
-  4. /api/war/fire    : Server-side Turbo Engine — N koneksi TCP+TLS pre-warmed
+  4. /api/war/fire    : Server-side Turbo Engine: N koneksi TCP+TLS pre-warmed
                         paralel (TCP_NODELAY) + busy-wait perf_counter presisi sub-ms
   5. /api/war/status  : Status & laporan HTTP per tembakan secara real-time
   6. /api/war/cancel  : Batalkan jadwal war yang sedang standby
@@ -193,7 +193,6 @@ def run_war_job(job: dict):
     first_offset = min(s["offsetMs"] for s in shots)
     first_fire_ms = target_ms + first_offset
 
-    # 1. Fase STANDBY: tunggu sampai T - 5 detik
     job["state"] = "standby"
     while not cancel_evt.is_set():
         rem = first_fire_ms - get_google_now_ms()
@@ -212,7 +211,6 @@ def run_war_job(job: dict):
         job["state"] = "cancelled"
         return
 
-    # 2. Fase PREWARM (T - 5s): buka N koneksi TCP+TLS paralel (TCP_NODELAY)
     job["state"] = "prewarming"
     conns = [None] * len(shots)
 
@@ -241,7 +239,7 @@ def run_war_job(job: dict):
         job["state"] = "cancelled"
         return
 
-    # 3. Fase ARMED: jangkar waktu monotonik perf_counter untuk akurasi sub-milidetik
+    # Anchor monotonic perf_counter to Google time for sub-ms scheduling
     job["state"] = "armed"
     anchor_google_ms = get_google_now_ms()
     anchor_perf = time.perf_counter()
@@ -253,7 +251,6 @@ def run_war_job(job: dict):
         shot_target_ms = target_ms + shot["offsetMs"]
         target_perf = anchor_perf + (shot_target_ms - anchor_google_ms) / 1000.0
 
-        # Tidur kasar hingga 20ms sebelum waktu tembak
         while not cancel_evt.is_set():
             left = target_perf - time.perf_counter()
             if left <= 0.020:
@@ -263,7 +260,7 @@ def run_war_job(job: dict):
         if cancel_evt.is_set():
             return
 
-        # Busy-wait spin-lock presisi mikrodetik (0ms OS timer jitter!)
+        # Busy-wait the final 20ms to avoid OS timer jitter
         while time.perf_counter() < target_perf:
             pass
 
@@ -408,7 +405,6 @@ class GFormHandler(SimpleHTTPRequestHandler):
                 self.send_json(400, {"ok": False, "error": "Jumlah tembakan harus antara 1 sampai 15."})
                 return
 
-            # Pastikan Google TrueTime sudah tersinkronisasi
             sync_google_time(force=False)
 
             job_id = uuid.uuid4().hex[:10]

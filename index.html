@@ -69,11 +69,11 @@
     </div>
     <div style="flex: 1;">
       <div class="hint">Mulai (ms)</div>
-      <input id="start_offset_ms" type="number" value="-260" min="-1500" max="500" step="10" oninput="updateShotPreview(); saveState();">
+      <input id="start_offset_ms" type="number" value="-885" min="-1500" max="500" step="1" oninput="updateShotPreview(); saveState();">
     </div>
     <div style="flex: 1;">
       <div class="hint">Akhir (ms)</div>
-      <input id="end_offset_ms" type="number" value="-150" min="-1500" max="500" step="10" oninput="updateShotPreview(); saveState();">
+      <input id="end_offset_ms" type="number" value="-880" min="-1500" max="500" step="1" oninput="updateShotPreview(); saveState();">
     </div>
   </div>
   <div id="shot_preview" style="font-size: 12px; color: #137333; margin-top: 6px; line-height: 1.4;">
@@ -122,7 +122,7 @@
       const engBadge = document.getElementById("engine_badge");
       if (force && badge) badge.innerText = "Syncing Google...";
 
-      // 1. Prioritas: TrueTime 3-sample median edge-sync langsung ke docs.google.com via server.py (/api/time)
+      // Prefer local server TrueTime sync when served over HTTP
       if (location.protocol === "http:" || location.protocol === "https:") {
         try {
           const t0 = performance.now();
@@ -155,7 +155,7 @@
         engBadge.innerText = "Browser Engine (Jalankan python3 server.py untuk Turbo Multi-Socket)";
       }
 
-      // 2. Fallback static: HTTP Date header + 500ms midpoint correction
+      // Fallback: HTTP Date header with 500ms midpoint correction
       try {
         const t0 = performance.now();
         const res = await fetch("https://api.github.com", { method: "HEAD", cache: "no-store" });
@@ -201,7 +201,6 @@
       if (el) el.innerText = formatWibTime(getNow(), false);
     }
 
-    // Cegah tab tertutup secara tidak sengaja saat timer aktif & jalankan jam real-time
     if (typeof window !== "undefined") {
       updateClock();
       setInterval(updateClock, 100);
@@ -236,10 +235,10 @@
       const startEl = document.getElementById("start_offset_ms");
       const endEl = document.getElementById("end_offset_ms");
       const count = Math.max(1, Math.min(10, parseInt(countEl ? countEl.value : "1", 10) || 1));
-      let startOffset = parseInt(startEl ? startEl.value : "-260", 10);
-      let endOffset = parseInt(endEl ? endEl.value : "-150", 10);
-      if (isNaN(startOffset)) startOffset = -260;
-      if (isNaN(endOffset)) endOffset = -150;
+      let startOffset = parseInt(startEl ? startEl.value : "-885", 10);
+      let endOffset = parseInt(endEl ? endEl.value : "-880", 10);
+      if (isNaN(startOffset)) startOffset = -885;
+      if (isNaN(endOffset)) endOffset = -880;
       if (endOffset < startOffset) [startOffset, endOffset] = [endOffset, startOffset];
 
       if (count <= 1) {
@@ -353,7 +352,7 @@
     }
 
     function parseSourceData(source) {
-      // Bracket-counting extraction — O(n) tanpa regex backtracking pada HTML besar
+      // Bracket-counting extraction: O(n) tanpa regex backtracking pada HTML besar
       const marker = source.indexOf('FB_PUBLIC_LOAD_DATA_');
       let bracketStart = -1;
       if (marker !== -1) {
@@ -485,7 +484,7 @@
         targetUrl = targetUrl.replace("/formResponse", "/viewform");
       }
 
-      // 1. Prioritas utama: proxy lokal dari server.py (/api/fetch-form) — bebas CORS & super cepat
+      // Prefer local server proxy (/api/fetch-form) to avoid CORS.
       if (location.protocol === "http:" || location.protocol === "https:") {
         try {
           const localRes = await fetch(`/api/fetch-form?url=${encodeURIComponent(targetUrl)}`);
@@ -507,7 +506,7 @@
         }
       }
 
-      // 2. Fallback untuk static hosting / GitHub Pages / file://: public CORS proxies
+      // Fallback to public CORS proxies for static hosting or file://
       const proxies = [
         url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
         url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
@@ -797,7 +796,6 @@
     }
 
     function dispatchPayload(targetUrl, form, searchParams) {
-      // Single Shot: tembak tepat 1x ke server Google
       let sent = false;
       try {
         if (typeof fetch === "function") {
@@ -812,7 +810,6 @@
         }
       } catch (e) {}
 
-      // Fallback ke form.submit hanya jika fetch tidak tersedia / gagal
       if (!sent) {
         try {
           form.submit();
@@ -948,7 +945,6 @@
         curEntries.forEach(([k, v]) => sp.append(k, v));
         shotPayloads.push(sp);
 
-        // Cari label varian (misal nama berbeda) untuk laporan per-tembakan
         let lbl = "";
         for (const f of loadedFields) {
           const el = document.getElementById(`input_${f.id}`);
@@ -988,7 +984,7 @@
       requestWakeLock();
       if (audioEl) audioEl.play().catch(() => {});
 
-      // MODE PRO: Jika Server Turbo Engine (server.py) aktif, serahkan penembakan ke multi-socket TLS + spin-lock Python!
+      // Delegate firing to server.py when available
       if (serverEngineAvailable) {
         const shotsPayload = shotPayloads.map((sp, i) => ({
           offsetMs: shotOffsets[i],
@@ -1085,12 +1081,10 @@
           }
         };
 
-        // Tembakan #1 segera dilepas
         dispatchPayload(targetUrl, form, shotPayloads[0]);
         shotTimes.push(formatTimeMs(currentNow));
         renderSentStatus();
 
-        // Tembakan #2..N untuk Burst Mode (semua selesai di <= T-100ms)
         for (let i = 1; i < shotCount; i++) {
           const delayMs = Math.max(0, shotOffsets[i] - shotOffsets[0]);
           const tid = setTimeout(() => {
