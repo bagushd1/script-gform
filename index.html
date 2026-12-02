@@ -35,6 +35,15 @@
       --error-text: #000000;
       --code-bg: #EFEFEF;
       --card-shadow: none;
+      --sem-ok: #16A34A;
+      --sem-warn: #D97706;
+      --sem-err: #DC2626;
+      --armed-bg: #DC2626;
+      --armed-hover: #B91C1C;
+      --armed-fg: #FFFFFF;
+      --armed-border: #DC2626;
+      --armed-badge-bg: #FEE2E2;
+      --armed-badge-text: #991B1B;
     }
 
     [data-theme="dark"] {
@@ -67,6 +76,15 @@
       --error-text: #F5A8AE;
       --code-bg: #242832;
       --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+      --sem-ok: #22C55E;
+      --sem-warn: #F59E0B;
+      --sem-err: #EF4444;
+      --armed-bg: #DC2626;
+      --armed-hover: #B91C1C;
+      --armed-fg: #FFFFFF;
+      --armed-border: #EF4444;
+      --armed-badge-bg: #3B1518;
+      --armed-badge-text: #FCA5A5;
     }
 
     * { box-sizing: border-box; }
@@ -195,26 +213,44 @@
     }
 
     .sync-badge {
+      display: inline-flex;
+      align-items: center;
       font-size: 11px;
       font-weight: 600;
-      color: var(--success-text);
-      background: var(--success-bg);
-      border: 1px solid var(--success-border);
+      color: var(--text);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
       padding: 2px 8px;
       border-radius: 4px;
     }
 
     .ping-badge {
+      display: inline-flex;
+      align-items: center;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 11px;
       font-weight: 600;
       color: var(--text);
-      background: var(--surface);
+      background: var(--surface-subtle);
       border: 1px solid var(--hero-border);
       padding: 2px 8px;
       border-radius: 4px;
       font-variant-numeric: tabular-nums;
     }
+
+    .status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+    .dot-ok { background: var(--sem-ok); }
+    .dot-warn { background: var(--sem-warn); }
+    .dot-err { background: var(--sem-err); }
+    .dot-neutral { background: var(--muted); }
 
     main {
       display: flex;
@@ -230,6 +266,33 @@
       box-shadow: var(--card-shadow);
       transition: background-color 0.15s ease, border-color 0.15s ease;
     }
+
+    .card.is-armed {
+      border-color: var(--armed-border);
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2);
+    }
+
+    .armed-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--armed-badge-bg);
+      color: var(--armed-badge-text);
+      border: 1px solid var(--armed-border);
+    }
+
+    .btn-armed {
+      background: var(--armed-bg);
+      color: var(--armed-fg);
+      border-color: var(--armed-bg);
+      width: 100%;
+    }
+    .btn-armed:hover:not(:disabled) { background: var(--armed-hover); }
 
     .card-header {
       display: flex;
@@ -518,9 +581,12 @@
         <div id="dynamic-fields"></div>
       </section>
 
-      <section class="card">
+      <section class="card" id="schedule-card">
         <div class="card-header">
-          <h2>3. Jadwal Tembak &amp; Burst</h2>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h2>3. Jadwal Tembak &amp; Burst</h2>
+            <span id="armed_badge" class="armed-badge" style="display:none;"><span class="pulse-dot"></span>SIAP TEMBAK</span>
+          </div>
           <button type="button" class="btn-ghost" onclick="setTargetPlusMinutes(1)">+1 Menit</button>
         </div>
 
@@ -561,8 +627,7 @@
         <div id="countdown_info" class="countdown-info" aria-live="polite"></div>
 
         <div class="row" style="margin-top: 16px;">
-          <button type="button" id="btn" class="btn-main" onclick="startWar()">Pasang Timer</button>
-          <button type="button" id="btn_cancel" class="btn-danger" style="display: none;" onclick="cancelTimer()">Batal</button>
+          <button type="button" id="btn" class="btn-main" onclick="handleTimerButtonClick()">Pasang Timer</button>
         </div>
 
         <div id="status" role="status" aria-live="polite">Status: Silakan masukkan link Google Form untuk mulai.</div>
@@ -601,22 +666,36 @@
       return `${hh}:${mm}:${ss}.${String(wib.getUTCMilliseconds()).padStart(3, "0")}`;
     }
 
-    function setSyncBadgeText(text) {
-      ["sync_badge", "sticky_sync_badge"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.innerText = text;
-      });
+    function renderStatusBadge(id, text, level) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.innerHTML = "";
+      const dot = document.createElement("span");
+      dot.className = `status-dot dot-${level || "neutral"}`;
+      dot.setAttribute("aria-hidden", "true");
+      const label = document.createElement("span");
+      label.textContent = text;
+      el.appendChild(dot);
+      el.appendChild(label);
     }
 
-    function setPingBadgeText(text) {
-      ["ping_badge", "sticky_ping_badge"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.innerText = text;
-      });
+    function setSyncBadge(text, level = "neutral") {
+      ["sync_badge", "sticky_sync_badge"].forEach(id => renderStatusBadge(id, text, level));
+    }
+
+    function setPingBadge(text, level = "neutral") {
+      ["ping_badge", "sticky_ping_badge"].forEach(id => renderStatusBadge(id, text, level));
+    }
+
+    function getPingLevel(ms) {
+      if (typeof ms !== "number" || isNaN(ms)) return "err";
+      if (ms <= 150) return "ok";
+      if (ms <= 400) return "warn";
+      return "err";
     }
 
     async function syncServerTime(force) {
-      if (force) setSyncBadgeText("Syncing Google...");
+      if (force) setSyncBadge("Syncing Google...", "neutral");
 
       // Prefer local server TrueTime sync when served over HTTP
       if (location.protocol === "http:" || location.protocol === "https:") {
@@ -632,9 +711,10 @@
               serverTimeOffset = (data.serverTimeMs + localRtt) - Date.now();
               const sign = serverTimeOffset >= 0 ? "+" : "";
               const rttInfo = data.rttMs ? ` | RTT ${data.rttMs}ms` : "";
-              setSyncBadgeText(`TrueTime (${sign}${serverTimeOffset}ms${rttInfo})`);
+              const syncLevel = data.rttMs && data.rttMs > 400 ? "warn" : "ok";
+              setSyncBadge(`TrueTime (${sign}${serverTimeOffset}ms${rttInfo})`, syncLevel);
               if (data.rttMs) {
-                setPingBadgeText(`Ping: ${data.rttMs} ms`);
+                setPingBadge(`Ping: ${data.rttMs} ms`, getPingLevel(data.rttMs));
               }
               return;
             }
@@ -654,10 +734,10 @@
           const serverMs = new Date(dateHeader).getTime() + 500 + Math.round((t1 - t0) / 2);
           serverTimeOffset = serverMs - Date.now();
           const sign = serverTimeOffset >= 0 ? "+" : "";
-          setSyncBadgeText(`Sync (${sign}${serverTimeOffset}ms)`);
+          setSyncBadge(`Sync (${sign}${serverTimeOffset}ms)`, "warn");
         }
       } catch (e) {
-        setSyncBadgeText("Lokal");
+        setSyncBadge("Lokal", "err");
       }
     }
 
@@ -703,7 +783,7 @@
           if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
             const data = await res.json();
             if (data.ok && typeof data.pingMs === "number") {
-              setPingBadgeText(`Ping: ${data.pingMs} ms`);
+              setPingBadge(`Ping: ${data.pingMs} ms`, getPingLevel(data.pingMs));
               return;
             }
           }
@@ -714,9 +794,10 @@
         const t0 = performance.now();
         await fetch("https://docs.google.com/generate_204", { mode: "no-cors", cache: "no-store" });
         const t1 = performance.now();
-        setPingBadgeText(`Ping: ~${Math.max(1, Math.round(t1 - t0))} ms`);
+        const ms = Math.max(1, Math.round(t1 - t0));
+        setPingBadge(`Ping: ~${ms} ms`, getPingLevel(ms));
       } catch (e) {
-        setPingBadgeText("Ping: offline");
+        setPingBadge("Ping: offline", "err");
       }
     }
 
@@ -1392,8 +1473,31 @@
     }
 
     let burstTimeouts = [];
+    let isArmed = false;
 
-    function cancelTimer() {
+    function setArmedState(armed) {
+      isArmed = Boolean(armed);
+      const card = document.getElementById("schedule-card");
+      if (card) card.classList.toggle("is-armed", isArmed);
+      const badge = document.getElementById("armed_badge");
+      if (badge) badge.style.display = isArmed ? "inline-flex" : "none";
+      const btn = document.getElementById("btn");
+      if (btn) {
+        btn.className = isArmed ? "btn-armed" : "btn-main";
+        btn.innerText = isArmed ? "Batalkan Timer" : "Pasang Timer";
+        btn.disabled = false;
+      }
+    }
+
+    function handleTimerButtonClick() {
+      if (isArmed || timer || activeServerJobId) {
+        cancelTimer(true);
+      } else {
+        startWar();
+      }
+    }
+
+    function cancelTimer(userCancelled = false) {
       if (timer) {
         clearInterval(timer);
         timer = null;
@@ -1424,10 +1528,14 @@
       const audioEl = document.getElementById("keep_alive_audio");
       if (audioEl) audioEl.pause();
 
-      const btn = document.getElementById("btn");
-      if (btn) btn.disabled = false;
-      const cancelBtn = document.getElementById("btn_cancel");
-      if (cancelBtn) cancelBtn.style.display = "none";
+      setArmedState(false);
+      if (userCancelled) {
+        const statusEl = document.getElementById("status");
+        if (statusEl) {
+          statusEl.className = "";
+          statusEl.innerText = "Status: Timer dibatalkan.";
+        }
+      }
     }
 
     function validateEntries() {
@@ -1546,13 +1654,10 @@
       const targetTimeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} WIB`;
       const fireStartMs = targetMs + shotOffsets[0];
 
-      const btn = document.getElementById("btn");
-      const cancelBtn = document.getElementById("btn_cancel");
       const statusEl = document.getElementById("status");
       const audioEl = document.getElementById("keep_alive_audio");
 
-      btn.disabled = true;
-      if (cancelBtn) cancelBtn.style.display = "inline-block";
+      setArmedState(true);
       statusEl.className = "waiting";
 
       requestWakeLock();
