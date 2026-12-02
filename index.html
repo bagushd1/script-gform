@@ -893,7 +893,11 @@
       }
     }
 
+    let activeTickFn = null;
+    let warRunId = 0;
+
     function initTimerWorker(tickFn) {
+      activeTickFn = typeof tickFn === "function" ? tickFn : null;
       if (typeof Worker !== "undefined" && !timerWorker) {
         try {
           const blob = new Blob([
@@ -909,7 +913,7 @@
           ], { type: "application/javascript" });
           timerWorker = new Worker(URL.createObjectURL(blob));
           timerWorker.onmessage = function(e) {
-            if (e.data === 'tick' && typeof tickFn === 'function') tickFn();
+            if (e.data === 'tick' && typeof activeTickFn === 'function') activeTickFn();
           };
         } catch (e) {}
       }
@@ -1787,6 +1791,8 @@
     }
 
     function cancelTimer(userCancelled = false) {
+      warRunId++;
+      activeTickFn = null;
       if (timer) {
         clearInterval(timer);
         timer = null;
@@ -1895,6 +1901,7 @@
       }
 
       cancelTimer();
+      const runId = ++warRunId;
       submitted = false;
 
       // Pre-warm TCP + TLS connection
@@ -1930,6 +1937,10 @@
       const h = parseInt(document.getElementById("h").value, 10);
       const m = parseInt(document.getElementById("m").value, 10);
       const s = parseInt(document.getElementById("s").value, 10);
+      if (isNaN(h) || isNaN(m) || isNaN(s) || h < 0 || h > 23 || m < 0 || m > 59 || s < 0 || s > 59) {
+        cancelTimer();
+        return alert("Jam, menit, dan detik target tidak valid!");
+      }
 
       // Hitung targetMs murni berdasarkan jam WIB (UTC+7)
       const nowMs = getNow();
@@ -1972,7 +1983,7 @@
             }
             activeServerJobId = data.jobId;
             const pollFn = async () => {
-              if (!activeServerJobId) return;
+              if (!activeServerJobId || runId !== warRunId) return;
               try {
                 const res = await fetch(`/api/war/status?id=${encodeURIComponent(activeServerJobId)}`, { cache: "no-store" });
                 const st = await res.json();
@@ -2028,11 +2039,11 @@
       let tightIntervalStarted = false;
 
       function formatTimeMs(ms) {
-        const d = new Date(ms);
-        return `${d.toTimeString().split(" ")[0]}.${String(d.getMilliseconds()).padStart(3, "0")}`;
+        return formatWibTime(ms, true);
       }
 
       function executeSubmit() {
+        if (runId !== warRunId) return;
         const currentNow = getNow();
         if (currentNow < fireStartMs) return;
         if (submitted) return;
@@ -2065,6 +2076,7 @@
       }
 
       function tick() {
+        if (runId !== warRunId) return;
         const currentNow = getNow();
         const remaining = fireStartMs - currentNow;
         if (remaining <= 0) {
@@ -2101,6 +2113,7 @@
             timer = setInterval(tick, 10);
 
             function tightLoop() {
+              if (runId !== warRunId) return;
               if (getNow() >= fireStartMs) {
                 executeSubmit();
               } else if (!submitted) {
@@ -2113,8 +2126,8 @@
       }
 
       tick();
-      if (!submitted && getNow() < fireStartMs) {
-        timer = setInterval(tick, 50);
+      if (runId === warRunId && !submitted && getNow() < fireStartMs) {
+        if (!timer) timer = setInterval(tick, 50);
         initTimerWorker(tick);
         if (timerWorker) timerWorker.postMessage('start');
       }
