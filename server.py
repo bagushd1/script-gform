@@ -17,6 +17,7 @@ Jalankan:
 import email.utils
 import http.client
 import json
+import os
 import socket
 import statistics
 import sys
@@ -566,23 +567,30 @@ class ReusableThreadingHTTPServer(ThreadingHTTPServer):
 
 
 def main():
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 5500
-    host = "127.0.0.1"
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("PORT", "5500"))
+    host = os.environ.get("HOST", "0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
     try:
         server = ReusableThreadingHTTPServer((host, port), GFormHandler)
     except OSError as e:
-        print(f"Gagal menjalankan server di port {port}: {e}")
-        print(f"Coba port lain, contoh: python3 server.py {port + 1}")
+        print(f"Gagal menjalankan server di port {port}: {e}", flush=True)
+        print(f"Coba port lain, contoh: python3 server.py {port + 1}", flush=True)
         sys.exit(1)
 
-    print(f"War GForm Pro Engine berjalan di: http://{host}:{port}")
-    print("Sinkronisasi awal Google TrueTime (WIB)...")
-    try:
-        info = sync_google_time(force=True, num_samples=3)
-        print(f"Google TrueTime siap! Offset: {info['offset_ms']:+.1f}ms | RTT: {info['rtt_ms']}ms ({info['samples']} sampel)")
-    except Exception as e:
-        print(f"Peringatan sync awal gagal (akan dicoba ulang otomatis): {e}")
-    print("Tekan Ctrl+C untuk berhenti.")
+    print(f"War GForm Pro Engine berjalan di: http://{host}:{port}", flush=True)
+
+    def _bg_sync():
+        print("Sinkronisasi awal Google TrueTime (WIB)...", flush=True)
+        try:
+            info = sync_google_time(force=True, num_samples=3)
+            print(
+                f"Google TrueTime siap! Offset: {info['offset_ms']:+.1f}ms | RTT: {info['rtt_ms']}ms ({info['samples']} sampel)",
+                flush=True,
+            )
+        except Exception as e:
+            print(f"Peringatan sync awal gagal (akan dicoba ulang otomatis): {e}", flush=True)
+
+    threading.Thread(target=_bg_sync, daemon=True).start()
+    print("Tekan Ctrl+C untuk berhenti.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
