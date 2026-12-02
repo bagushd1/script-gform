@@ -99,9 +99,11 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        req_start = time.perf_counter()
         try:
-            info = sync_google_time(num_samples=3)
+            info = sync_google_time(num_samples=1)
             now_ms = time.time() * 1000.0 + info["offset_ms"]
+            proc_ms = max(0, round((time.perf_counter() - req_start) * 1000))
             self._send_json(
                 200,
                 {
@@ -110,6 +112,7 @@ class handler(BaseHTTPRequestHandler):
                     "offsetMs": info["offset_ms"],
                     "rttMs": info["rtt_ms"],
                     "samples": info["samples"],
+                    "procMs": proc_ms,
                     "turboAvailable": False,
                 },
             )

@@ -840,7 +840,7 @@
       return "err";
     }
 
-    async function syncServerTime(force) {
+    async function syncServerTime(force, _isRetry = false) {
       if (force) setSyncBadge("Syncing Google...", "neutral");
 
       // Prefer local server TrueTime sync when served over HTTP
@@ -853,8 +853,13 @@
             const data = await res.json();
             if (data.ok && typeof data.serverTimeMs === "number") {
               serverEngineAvailable = data.turboAvailable !== false;
-              const localRtt = Math.round((t1 - t0) / 2);
-              serverTimeOffset = (data.serverTimeMs + localRtt) - Date.now();
+              const procMs = typeof data.procMs === "number" ? data.procMs : 0;
+              const netRtt = Math.max(0, (t1 - t0) - procMs);
+              if (netRtt > 600 && !_isRetry) {
+                return syncServerTime(false, true);
+              }
+              const oneWayRtt = Math.min(300, Math.round(netRtt / 2));
+              serverTimeOffset = (data.serverTimeMs + oneWayRtt) - Date.now();
               const sign = serverTimeOffset >= 0 ? "+" : "";
               const rttInfo = data.rttMs ? ` | RTT ${data.rttMs}ms` : "";
               const syncLevel = data.rttMs && data.rttMs > 400 ? "warn" : "ok";

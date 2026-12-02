@@ -399,9 +399,11 @@ class GFormHandler(SimpleHTTPRequestHandler):
     def handle_time(self, query_string: str):
         params = urllib.parse.parse_qs(query_string)
         force = (params.get("force") or ["0"])[0] == "1"
+        req_start = time.perf_counter()
         try:
             info = sync_google_time(force=force)
             server_time_ms = round(time.time() * 1000.0 + info["offset_ms"])
+            proc_ms = max(0, round((time.perf_counter() - req_start) * 1000))
             self.send_json(
                 200,
                 {
@@ -410,6 +412,7 @@ class GFormHandler(SimpleHTTPRequestHandler):
                     "googleOffsetMs": info["offset_ms"],
                     "rttMs": info["rtt_ms"],
                     "samples": info["samples"],
+                    "procMs": proc_ms,
                     "wib": format_wib_ms(server_time_ms),
                 },
             )
