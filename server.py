@@ -133,6 +133,27 @@ def sync_google_time(force: bool = False, num_samples: int = 3) -> dict:
                     pass
 
 
+def measure_google_ping_ms() -> int:
+    conn = None
+    try:
+        conn = http.client.HTTPSConnection("docs.google.com", 443, timeout=3)
+        conn.connect()
+        if conn.sock:
+            conn.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        t0 = time.perf_counter()
+        conn.request("HEAD", "/generate_204", headers={"User-Agent": USER_AGENT, "Connection": "close"})
+        resp = conn.getresponse()
+        resp.read()
+        t1 = time.perf_counter()
+        return max(1, round((t1 - t0) * 1000))
+    finally:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
 def is_allowed_gform_url(raw_url: str) -> bool:
     try:
         parsed = urllib.parse.urlparse(raw_url)
@@ -329,8 +350,8 @@ def run_war_job(job: dict):
 
 class GFormHandler(SimpleHTTPRequestHandler):
     def log_message(self, format, *args):
-        # Jangan spam log untuk polling /api/war/status
-        if args and isinstance(args[0], str) and "/api/war/status" in args[0]:
+        # Jangan spam log untuk polling /api/war/status atau /api/ping
+        if args and isinstance(args[0], str) and ("/api/war/status" in args[0] or "/api/ping" in args[0]):
             return
         super().log_message(format, *args)
 
@@ -341,6 +362,9 @@ class GFormHandler(SimpleHTTPRequestHandler):
             return
         if parsed_path.path == "/api/time":
             self.handle_time(parsed_path.query)
+            return
+        if parsed_path.path == "/api/ping":
+            self.handle_ping()
             return
         if parsed_path.path == "/api/war/status":
             self.handle_war_status(parsed_path.query)
@@ -390,6 +414,13 @@ class GFormHandler(SimpleHTTPRequestHandler):
             )
         except Exception as e:
             self.send_json(502, {"ok": False, "error": f"Gagal sinkronisasi waktu Google: {e}"})
+
+    def handle_ping(self):
+        try:
+            ping_ms = measure_google_ping_ms()
+            self.send_json(200, {"ok": True, "pingMs": ping_ms})
+        except Exception as e:
+            self.send_json(502, {"ok": False, "error": str(e)})
 
     def handle_war_fire(self):
         try:
