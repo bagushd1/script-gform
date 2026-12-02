@@ -267,6 +267,14 @@
       transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
+    .card-muted {
+      border-style: dashed;
+      opacity: 0.85;
+    }
+    .card-muted h2 {
+      color: var(--muted);
+    }
+
     .card.is-armed {
       border-color: var(--armed-border);
       box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2);
@@ -569,16 +577,17 @@
         <input id="url" type="hidden">
       </section>
 
-      <div id="fields-empty" class="empty-state">
-        Belum ada form dimuat. Masukkan link Google Form di atas lalu klik <strong>Ekstrak Link</strong>.
-      </div>
-
-      <section class="card" id="fields-container" style="display:none;">
+      <section class="card card-muted" id="fields-container">
         <div class="card-header">
-          <h2>2. Jawaban Form</h2>
+          <h2>2. Isi Data Form</h2>
         </div>
-        <div class="hint" style="margin-bottom: 12px;">Tip: Untuk beda nama/email saat Burst, pisahkan pakai <code>|</code> (contoh: <code>Budi | Andi | Citra</code>).</div>
-        <div id="dynamic-fields"></div>
+        <div id="fields-empty" class="empty-state">
+          Belum ada form dimuat. Masukkan link Google Form di atas lalu klik <strong>Ekstrak Link</strong>.
+        </div>
+        <div id="fields-loaded" style="display:none;">
+          <div class="hint" style="margin-bottom: 12px;">Tip: Untuk beda nama/email saat Burst, pisahkan pakai <code>|</code> (contoh: <code>Budi | Andi | Citra</code>).</div>
+          <div id="dynamic-fields"></div>
+        </div>
       </section>
 
       <section class="card" id="schedule-card">
@@ -1341,7 +1350,10 @@
         listEl.appendChild(group);
       });
 
-      container.style.display = "block";
+      const container = document.getElementById("fields-container");
+      if (container) container.classList.remove("card-muted");
+      const loadedEl = document.getElementById("fields-loaded");
+      if (loadedEl) loadedEl.style.display = "block";
     }
 
     function resolveVariant(rawVal, shotIndex) {
