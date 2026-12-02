@@ -6,61 +6,32 @@
   <title>War GForm Timer</title>
   <style>
     :root {
-      --bg: #F4F6F8;
+      --bg: #F5F5F5;
       --surface: #FFFFFF;
-      --hero-bg: #EEF4FF;
-      --hero-border: #C2D7F8;
-      --border: #D0D7DE;
-      --input-border: #8C959F;
-      --text: #111827;
-      --muted: #4B5563;
-      --accent: #0B57D0;
-      --accent-btn: #0B57D0;
-      --accent-hover: #0842A0;
+      --hero-bg: #FFFFFF;
+      --hero-border: #111111;
+      --border: #D4D4D4;
+      --input-border: #737373;
+      --text: #111111;
+      --muted: #525252;
+      --accent: #000000;
+      --accent-btn: #000000;
+      --accent-hover: #262626;
       --accent-fg: #FFFFFF;
-      --clock-color: #0B57D0;
-      --danger: #B91C1C;
-      --danger-hover: #991B1B;
-      --danger-fg: #FFFFFF;
-      --success-bg: #ECFDF5;
-      --success-border: #A7F3D0;
-      --success-text: #065F46;
-      --warn-bg: #FFFBEB;
-      --warn-border: #FDE68A;
-      --warn-text: #92400E;
-      --error-bg: #FEF2F2;
-      --error-border: #FECACA;
-      --error-text: #991B1B;
-      --code-bg: rgba(11, 87, 208, 0.08);
-    }
-
-    [data-theme="dark"] {
-      --bg: #0D1117;
-      --surface: #161B22;
-      --hero-bg: #1C2330;
-      --hero-border: #2F3E56;
-      --border: #30363D;
-      --input-border: #484F58;
-      --text: #F0F6FC;
-      --muted: #9CA3AF;
-      --accent: #58A6FF;
-      --accent-btn: #1F6FEB;
-      --accent-hover: #1A5FD1;
-      --accent-fg: #FFFFFF;
-      --clock-color: #79C0FF;
-      --danger: #C9322F;
-      --danger-hover: #A82825;
-      --danger-fg: #FFFFFF;
-      --success-bg: #0D2818;
-      --success-border: #1B4D32;
-      --success-text: #6EE7B7;
-      --warn-bg: #2D1F08;
-      --warn-border: #5C3D0E;
-      --warn-text: #FCD34D;
-      --error-bg: #2D0F12;
-      --error-border: #6B1F26;
-      --error-text: #FCA5A5;
-      --code-bg: rgba(88, 166, 255, 0.14);
+      --clock-color: #000000;
+      --danger: #FFFFFF;
+      --danger-hover: #F5F5F5;
+      --danger-fg: #000000;
+      --success-bg: #111111;
+      --success-border: #111111;
+      --success-text: #FFFFFF;
+      --warn-bg: #F5F5F5;
+      --warn-border: #111111;
+      --warn-text: #111111;
+      --error-bg: #FFFFFF;
+      --error-border: #000000;
+      --error-text: #000000;
+      --code-bg: #EFEFEF;
     }
 
     * { box-sizing: border-box; }
@@ -268,6 +239,7 @@
     .btn-danger {
       background: var(--danger);
       color: var(--danger-fg);
+      border: 1.5px solid #000000;
     }
     .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
 
@@ -315,7 +287,7 @@
 
     .shot-preview {
       font-size: 12px;
-      color: var(--success-text);
+      color: var(--text);
       margin-top: 8px;
       line-height: 1.5;
     }
@@ -333,6 +305,7 @@
     #status.waiting {
       background: var(--warn-bg);
       border-color: var(--warn-border);
+      border-left: 4px solid #000000;
       color: var(--warn-text);
     }
     #status.sent {
@@ -342,7 +315,7 @@
     }
     #status.error {
       background: var(--error-bg);
-      border-color: var(--error-border);
+      border: 2px dashed var(--error-border);
       color: var(--error-text);
     }
 
@@ -388,7 +361,6 @@
           <h1 class="hero-title">War GForm Timer</h1>
           <p class="hero-subtitle">Presisi Google TrueTime WIB</p>
         </div>
-        <button type="button" id="btn_theme" class="btn-ghost" onclick="toggleTheme()" aria-pressed="false">Mode Gelap</button>
       </div>
       <div id="clock" class="clock-time">--:--:--</div>
       <div class="clock-meta">
@@ -411,8 +383,7 @@
           <button type="button" id="btn_extract_link" class="btn-action" onclick="extractFromLink()">Ekstrak Link</button>
         </div>
 
-        <label for="url">URL Target Submit</label>
-        <input id="url" placeholder="Otomatis terisi setelah ekstrak link">
+        <input id="url" type="hidden">
       </section>
 
       <div id="fields-empty" class="empty-state">
@@ -451,15 +422,15 @@
         <div class="row" style="margin-top: 12px;">
           <div>
             <label for="shot_count">Jumlah (1-10x)</label>
-            <input id="shot_count" type="number" value="1" min="1" max="10" oninput="updateShotPreview(); saveState();">
+            <input id="shot_count" type="number" value="1" min="1" max="10" oninput="updateShotPreview();">
           </div>
           <div>
             <label for="start_offset_ms">Mulai (ms)</label>
-            <input id="start_offset_ms" type="number" value="-885" min="-1500" max="500" step="1" oninput="updateShotPreview(); saveState();">
+            <input id="start_offset_ms" type="number" value="-885" min="-1500" max="500" step="1" oninput="updateShotPreview();">
           </div>
           <div>
             <label for="end_offset_ms">Akhir (ms)</label>
-            <input id="end_offset_ms" type="number" value="-880" min="-1500" max="500" step="1" oninput="updateShotPreview(); saveState();">
+            <input id="end_offset_ms" type="number" value="-880" min="-1500" max="500" step="1" oninput="updateShotPreview();">
           </div>
         </div>
 
@@ -591,25 +562,6 @@
       }
     }
 
-    function applyTheme(theme) {
-      const resolved = theme === "dark" ? "dark" : "light";
-      document.documentElement.setAttribute("data-theme", resolved);
-      const btn = document.getElementById("btn_theme");
-      if (btn) {
-        btn.setAttribute("aria-pressed", resolved === "dark" ? "true" : "false");
-        btn.innerText = resolved === "dark" ? "Mode Terang" : "Mode Gelap";
-      }
-    }
-
-    function toggleTheme() {
-      const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
-      const next = current === "dark" ? "light" : "dark";
-      applyTheme(next);
-      try {
-        if (typeof localStorage !== "undefined") localStorage.setItem("war_gform_theme", next);
-      } catch (e) {}
-    }
-
     function setTargetPlusMinutes(mins) {
       const target = new Date(getNow() + 7 * 3600 * 1000 + mins * 60000);
       const hEl = document.getElementById("h");
@@ -626,13 +578,6 @@
     }
 
     if (typeof window !== "undefined") {
-      try {
-        const savedTheme = typeof localStorage !== "undefined" ? localStorage.getItem("war_gform_theme") : null;
-        const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        applyTheme(savedTheme || (prefersDark ? "dark" : "light"));
-      } catch (e) {
-        applyTheme("light");
-      }
       updateClock();
       setInterval(updateClock, 100);
       syncServerTime();
@@ -645,21 +590,10 @@
         }
       });
 
-      // Mulai dengan kondisi bersih saat halaman di-refresh
       window.addEventListener("DOMContentLoaded", () => {
-        try {
-          if (typeof localStorage !== "undefined") {
-            localStorage.removeItem("war_gform_link");
-            localStorage.removeItem("war_gform_html");
-            localStorage.removeItem("war_gform_answers");
-            localStorage.removeItem("war_gform_shot_cfg");
-          }
-        } catch (e) {}
         updateShotPreview();
       });
     }
-
-    let lastLoadedHtml = "";
 
     function getShotConfig() {
       const countEl = document.getElementById("shot_count");
@@ -691,74 +625,13 @@
 
       const formatted = offsets.map(off => `<code>T${off >= 0 ? "+" : ""}${off}ms</code>`);
       if (count === 1) {
-        preview.style.color = "var(--success-text)";
+        preview.style.color = "var(--text)";
         preview.innerHTML = `<strong>Single Shot</strong>: Tembak 1x di ${formatted[0]}`;
         return;
       }
 
-      preview.style.color = "var(--warn-text)";
+      preview.style.color = "var(--text)";
       preview.innerHTML = `<strong>Burst ${count}x</strong>:<br>${formatted.join(", ")}`;
-    }
-
-    function saveState() {
-      try {
-        if (typeof localStorage === "undefined") return;
-        const linkEl = document.getElementById("form_link");
-        if (linkEl && linkEl.value.trim()) localStorage.setItem("war_gform_link", linkEl.value.trim());
-        if (lastLoadedHtml) localStorage.setItem("war_gform_html", lastLoadedHtml);
-        localStorage.setItem("war_gform_shot_cfg", JSON.stringify({ count: getShotConfig().count }));
-        const answers = {};
-        for (const f of loadedFields) {
-          if (f.type === "checkbox") {
-            const checked = [...document.querySelectorAll(`input[name="chk_${f.id}"]:checked`)].map(c => c.value);
-            answers[`chk_${f.id}`] = checked;
-          } else {
-            const el = document.getElementById(`input_${f.id}`);
-            if (el) answers[f.id] = el.value;
-          }
-          const otherEl = document.getElementById(`other_${f.id}`);
-          if (otherEl) answers[`other_${f.id}`] = otherEl.value;
-        }
-        localStorage.setItem("war_gform_answers", JSON.stringify(answers));
-      } catch (e) {}
-    }
-
-    function restoreSavedState() {
-      try {
-        if (typeof localStorage === "undefined") return;
-        const savedShot = JSON.parse(localStorage.getItem("war_gform_shot_cfg") || "null");
-        if (savedShot && savedShot.count) {
-          document.getElementById("shot_count").value = savedShot.count;
-        }
-        const savedLink = localStorage.getItem("war_gform_link");
-        const linkEl = document.getElementById("form_link");
-        if (savedLink && linkEl && !linkEl.value) {
-          linkEl.value = savedLink;
-        }
-        const savedHtml = localStorage.getItem("war_gform_html");
-        if (savedHtml) {
-          const parsed = parseSourceData(savedHtml);
-          if (parsed && parsed.fields.length > 0) {
-            lastLoadedHtml = savedHtml;
-            applyParsedForm(parsed, savedLink || "", true);
-            const savedAnswers = JSON.parse(localStorage.getItem("war_gform_answers") || "{}");
-            for (const [k, v] of Object.entries(savedAnswers)) {
-              if (Array.isArray(v)) {
-                v.forEach(val => {
-                  const cb = document.querySelector(`input[name="${k}"][value="${val}"]`);
-                  if (cb) cb.checked = true;
-                });
-              } else {
-                const el = document.getElementById(`input_${k}`) || document.getElementById(k);
-                if (el) {
-                  el.value = v;
-                  if (el.tagName === "SELECT") toggleOther(el, k);
-                }
-              }
-            }
-          }
-        }
-      } catch (e) {}
     }
 
     async function requestWakeLock() {
@@ -893,7 +766,6 @@
       renderDynamicFields(parsed.fields);
       statusEl.className = "";
       statusEl.innerText = `Berhasil mengekstrak ${parsed.fields.length} pertanyaan! Silakan isi jawaban di bawah.`;
-      if (!silent) saveState();
     }
 
     async function fetchFormHtmlByLink(rawUrl) {
@@ -988,7 +860,6 @@
         const { html, finalUrl } = await fetchFormHtmlByLink(rawUrl);
         const parsed = parseSourceData(html);
         if (parsed && parsed.fields.length > 0) {
-          lastLoadedHtml = html;
           applyParsedForm(parsed, finalUrl, false);
         } else {
           statusEl.className = "error";
@@ -1117,8 +988,6 @@
         listEl.appendChild(group);
       });
 
-      container.oninput = saveState;
-      container.onchange = saveState;
       container.style.display = "block";
     }
 

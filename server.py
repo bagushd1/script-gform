@@ -196,7 +196,7 @@ def run_war_job(job: dict):
     job["state"] = "standby"
     while not cancel_evt.is_set():
         rem = first_fire_ms - get_google_now_ms()
-        if rem <= 5000:
+        if rem <= 2500:
             break
         # Re-sync Google TrueTime sekali lagi di T - 15 detik agar nol drift
         if 12000 <= rem <= 16000 and not job.get("resynced"):
@@ -205,7 +205,7 @@ def run_war_job(job: dict):
                 sync_google_time(force=True, num_samples=2)
             except Exception:
                 pass
-        time.sleep(min(0.1, max(0.01, (rem - 5000) / 1000.0)))
+        time.sleep(min(0.1, max(0.01, (rem - 2500) / 1000.0)))
 
     if cancel_evt.is_set():
         job["state"] = "cancelled"
@@ -224,7 +224,7 @@ def run_war_job(job: dict):
     for t in warm_threads:
         t.start()
     for t in warm_threads:
-        t.join(timeout=3.5)
+        t.join(timeout=2.0)
 
     warmed_count = sum(1 for c in conns if c is not None)
     job["warmed_sockets"] = warmed_count
