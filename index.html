@@ -389,6 +389,7 @@
       width: 100%;
     }
     .btn-main:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-main:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .btn-action {
       background: var(--accent-btn);
@@ -636,7 +637,7 @@
         <div id="countdown_info" class="countdown-info" aria-live="polite"></div>
 
         <div class="row" style="margin-top: 16px;">
-          <button type="button" id="btn" class="btn-main" onclick="handleTimerButtonClick()">Pasang Timer</button>
+          <button type="button" id="btn" class="btn-main" onclick="handleTimerButtonClick()" disabled>Pasang Timer</button>
         </div>
 
         <div id="status" role="status" aria-live="polite">Status: Silakan masukkan link Google Form untuk mulai.</div>
@@ -954,6 +955,7 @@
         setTargetPlusMinutes(1);
         updateShotPreview();
         setupStickyClockObserver();
+        updateStartButtonState();
       });
     }
 
@@ -1354,6 +1356,7 @@
       if (container) container.classList.remove("card-muted");
       const loadedEl = document.getElementById("fields-loaded");
       if (loadedEl) loadedEl.style.display = "block";
+      updateStartButtonState();
     }
 
     function resolveVariant(rawVal, shotIndex) {
@@ -1487,6 +1490,11 @@
     let burstTimeouts = [];
     let isArmed = false;
 
+    function updateStartButtonState() {
+      const btn = document.getElementById("btn");
+      if (btn) btn.disabled = !isArmed && loadedFields.length === 0;
+    }
+
     function setArmedState(armed) {
       isArmed = Boolean(armed);
       const card = document.getElementById("schedule-card");
@@ -1497,8 +1505,8 @@
       if (btn) {
         btn.className = isArmed ? "btn-armed" : "btn-main";
         btn.innerText = isArmed ? "Batalkan Timer" : "Pasang Timer";
-        btn.disabled = false;
       }
+      updateStartButtonState();
     }
 
     function handleTimerButtonClick() {
