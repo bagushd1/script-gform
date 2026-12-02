@@ -1164,16 +1164,17 @@
         updateShotPreview();
         return;
       }
-      const recommended = -Math.min(1500, Math.max(10, Math.round(lastPingMs / 2)));
+      const halfRtt = Math.round(lastPingMs / 2);
+      const basePreFire = Math.min(1500, Math.max(150, halfRtt + 150));
+      const countEl = document.getElementById("shot_count");
+      const count = Math.max(1, Math.min(10, parseInt(countEl ? countEl.value : "1", 10) || 1));
+      const spread = count > 1 ? 50 : 0;
+      const startOffset = -Math.min(1500, Math.max(150 + spread, basePreFire));
+      const endOffset = -Math.min(1500, Math.max(150, Math.abs(startOffset) - spread));
       const startEl = document.getElementById("start_offset_ms");
       const endEl = document.getElementById("end_offset_ms");
-      if (startEl) startEl.value = recommended;
-      if (endEl) {
-        const curEnd = parseInt(endEl.value, 10);
-        if (isNaN(curEnd) || curEnd < recommended) {
-          endEl.value = Math.min(500, recommended + 50);
-        }
-      }
+      if (startEl) startEl.value = startOffset;
+      if (endEl) endEl.value = endOffset;
       updateShotPreview();
     }
 
